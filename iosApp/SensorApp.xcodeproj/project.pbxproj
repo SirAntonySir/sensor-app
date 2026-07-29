@@ -16,6 +16,7 @@
 		C06B4846C880DD55DA40571B /* SensorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAB56FE3D473271FCE4382F3 /* SensorViewModel.swift */; };
 		D82D0566233B29ADFDF42B2A /* ExerciseUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21D6A017CB72780DFF8D0185 /* ExerciseUnit.swift */; };
 		DEAFE7AFF00477822810BF45 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE6B28786BF94D5C284ADB8 /* SettingsView.swift */; };
+		E2A91D43A18163B2F30A5D88 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F011C7B73CE8BC77A6AC4489 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,6 +30,7 @@
 		BAB56FE3D473271FCE4382F3 /* SensorViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorViewModel.swift; sourceTree = "<group>"; };
 		BB871A84E1BFCFBD8B350361 /* UnitDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnitDetailView.swift; sourceTree = "<group>"; };
 		BFE6B28786BF94D5C284ADB8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		F011C7B73CE8BC77A6AC4489 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -67,6 +69,7 @@
 		4C951C878B695F021F705373 /* iosApp */ = {
 			isa = PBXGroup;
 			children = (
+				F011C7B73CE8BC77A6AC4489 /* Assets.xcassets */,
 				352EF64DC966630702214D0D /* ContentView.swift */,
 				1A1B2CED448CEAF9E61BA893 /* SensorApp.swift */,
 				2DCAE482545E9B6A493B83B0 /* .claude */,
@@ -154,6 +157,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E2A91D43A18163B2F30A5D88 /* Assets.xcassets in Resources */,
 				2D5A095E536436EF4B2E5DC9 /* settings.local.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -223,7 +227,7 @@
 		61FAA4E213643ACCE52443F9 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../shared/build/bin/iosArm64/debugFramework";
@@ -252,7 +256,7 @@
 		7516F72FBAE60479F01A0B67 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/../shared/build/bin/iosArm64/debugFramework";

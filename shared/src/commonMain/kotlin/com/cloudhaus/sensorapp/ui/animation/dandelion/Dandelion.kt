@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
@@ -244,6 +245,62 @@ fun Dandelion(
             stemAngle = stemAngle,
             p = palette, config = config, seeds = seeds,
         )
+    }
+}
+
+/**
+ * Static icon: the dandelion seed head (puffball) for use as a prebaked
+ * thumbnail. Builds the full seed set, positions every seed at its resting
+ * (breath = 0) home, and draws one frame via [drawSeedHead] — no stem/leaves,
+ * no sway, no frame loop. The halo is tightened so the puffball reads at icon
+ * size.
+ */
+@Composable
+fun DandelionIcon(
+    modifier: Modifier = Modifier,
+    palette: DandelionPalette = DandelionPalette.Default,
+    baseConfig: DandelionConfig = DandelionConfig.Default,
+) {
+    val config = remember(baseConfig) { baseConfig.copy(haloRadius = 90f) }
+    val seeds = remember(config) {
+        buildList {
+            for (ring in config.rings) {
+                if (ring.count <= 1) {
+                    add(Seed(homeAngle = 0f, homeRadius = 0f, detachThreshold = config.detachThresholdMin))
+                } else {
+                    for (i in 0 until ring.count) {
+                        val angle = i.toFloat() / ring.count * TWO_PI + ring.phase
+                        add(Seed(homeAngle = angle, homeRadius = ring.radius, detachThreshold = config.detachThresholdMin))
+                    }
+                }
+            }
+        }
+    }
+    Canvas(modifier = modifier) {
+        val dw = 400f
+        val dh = 400f
+        val s = min(size.width / dw, size.height / dh)
+        val ox = (size.width - dw * s) / 2f
+        val oy = (size.height - dh * s) / 2f
+        val headX = dw / 2f
+        val headY = dh / 2f
+        // breath = 0 → every seed sits at its home position, no wobble.
+        seeds.forEach {
+            it.update(
+                dt = 0f, t = 0f, breath = 0f,
+                headX = headX, headY = headY, headTilt = 0f,
+                wind = 0f, gravity = 0f,
+            )
+        }
+        withTransform({
+            translate(ox, oy)
+            scale(s, s, pivot = Offset.Zero)
+        }) {
+            drawSeedHead(
+                headX = headX, headY = headY, stemAngle = 0f,
+                p = palette, config = config, seeds = seeds,
+            )
+        }
     }
 }
 

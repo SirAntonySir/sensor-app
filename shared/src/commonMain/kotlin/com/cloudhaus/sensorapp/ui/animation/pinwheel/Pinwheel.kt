@@ -181,6 +181,34 @@ fun Pinwheel(
     }
 }
 
+/**
+ * Static icon: just the pinwheel head — the "windmill head" cropped out of the
+ * full rig for use as a prebaked thumbnail. Draws one frame at a fixed pleasing
+ * angle via [drawPinwheel]; no stem, no frame loop, and `spinVel = 0` so the
+ * motion-blur disc is suppressed.
+ */
+@Composable
+fun PinwheelIcon(
+    modifier: Modifier = Modifier,
+    palette: PinwheelPalette = PinwheelPalette.Default,
+    config: PinwheelConfig = PinwheelConfig.Default,
+) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        // Scale so the head (outerRadius) fills the box with a little padding.
+        val s = (min(size.width, size.height) * 0.5f * 0.94f) / config.outerRadius
+        withTransform({ scale(s, s, pivot = Offset(cx, cy)) }) {
+            drawPinwheel(
+                cx = cx, cy = cy,
+                spinAngle = 0.45f,
+                spinVel = 0f,
+                p = palette, config = config,
+            )
+        }
+    }
+}
+
 // ---------- Drawing helpers (ports of the JSX functions) ----------
 
 private fun DrawScope.drawStemAndLeaves(

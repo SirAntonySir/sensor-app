@@ -168,6 +168,24 @@ fun FloatBall(
     }
 }
 
+/**
+ * Static icon: just the ball, resting — the "actual floatball" cropped out of
+ * the full rig for use as a prebaked thumbnail. Draws a single frame via the
+ * shared [drawBall] helper; no tube/base chrome, no physics, no frame loop.
+ */
+@Composable
+fun FloatBallIcon(
+    modifier: Modifier = Modifier,
+    palette: FloatBallPalette = FloatBallPalette.Default,
+) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = min(size.width, size.height) * 0.40f
+        drawBall(x = cx, y = cy, r = r, angle = 0f, p = palette)
+    }
+}
+
 // ---------- Sim state ----------
 
 private class FloatBallSimState {

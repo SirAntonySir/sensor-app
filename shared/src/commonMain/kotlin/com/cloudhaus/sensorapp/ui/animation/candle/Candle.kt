@@ -204,6 +204,47 @@ fun Candle(
     }
 }
 
+/**
+ * Static icon: a lit candle (body + wick + flame) for use as a prebaked
+ * thumbnail. Draws one steady frame — full flame health, no lean/flicker, no
+ * frame loop — using a squat candle and a slightly smaller flame so it reads
+ * well at icon size. Reuses the shared [drawCandle]/[drawWick]/[drawFlame].
+ */
+@Composable
+fun CandleIcon(
+    modifier: Modifier = Modifier,
+    palette: CandlePalette = CandlePalette.Default,
+) {
+    val iconConfig = remember { CandleConfig(flameSize = 1.8f) }
+    Canvas(modifier = modifier) {
+        // Local icon design box containing the whole subject, letterbox-fit.
+        val dw = 180f
+        val dh = 340f
+        val s = min(size.width / dw, size.height / dh)
+        val ox = (size.width - dw * s) / 2f
+        val oy = (size.height - dh * s) / 2f
+        withTransform({
+            translate(ox, oy)
+            scale(s, s, pivot = Offset.Zero)
+        }) {
+            val cx = dw / 2f
+            val candleW = 120f
+            val candleH = 150f
+            val groundY = 316f
+            val candleTopY = groundY - candleH
+            val wickBaseY = candleTopY + 2f
+            val wickTopY = wickBaseY - 16f
+            drawCandle(cx, groundY, candleW, candleH, flameHealth = 1f, p = palette)
+            drawWick(cx, wickBaseY, wickTopY, flameHealth = 1f, p = palette)
+            drawFlame(
+                cx, wickTopY,
+                lean = 0f, flicker = 0f, health = 1f,
+                config = iconConfig, p = palette,
+            )
+        }
+    }
+}
+
 // ---------- Sim state ----------
 
 private class CandleSimState {

@@ -24,6 +24,9 @@ cd iosApp && xcodegen generate                      # then open SensorApp.xcodep
 # Building the iOS target in Xcode runs the Gradle linkDebugFrameworkIosSimulatorArm64 task
 # automatically (preBuildScripts) and copies Compose resources into the .app (postBuildScripts).
 
+# Exercise icons — re-render the prebaked PNG icons from the animation art
+./gradlew :shared:bakeExerciseIcons                 # writes Android drawables + iOS imagesets
+
 # Lint / format — not yet wired (ktlint/detekt/SwiftLint planned per docs/IMPLEMENTATION_PLAN.md)
 ```
 
@@ -73,6 +76,15 @@ Currently shipped: `Dandelion`, `Candle`, `Pinwheel` (drives the Windmill exerci
 **Avoid JVM-only APIs.** `Math.toDegrees` etc. won't compile on iOS — use `kotlin.math` only.
 
 **No determinism by default.** Animations use `kotlin.random.Random` directly. If you need reproducibility for screenshot tests, plumb a seeded `Random` through the composable.
+
+### Exercise icons (prebaked)
+
+Exercises that have real animation art show it as their list/pre-start icon. The art is **prebaked to PNG** — not drawn live. Pipeline:
+
+- **Source of truth:** each animation file exposes a static `*Icon` composable (`FloatBallIcon`, `PinwheelIcon`, `CandleIcon`, `DandelionIcon`) that reuses the file-private draw helpers to render just the subject (ball / pinwheel head / lit candle / seed head), no rig, no frame loop. `shared/.../ui/animation/ExerciseIcons.kt` is the registry (`ExerciseIcons` + `exerciseIconSlug(name)`), the single place that maps an exercise name → asset slug.
+- **Baker:** a build-time-only `jvm("desktop")` target on `:shared` (one `actual`, `Time.desktop.kt`) hosts `tools/BakeIcons.kt`, which renders each registry entry to a 512×512 transparent PNG via `ImageComposeScene`. Run `./gradlew :shared:bakeExerciseIcons` after changing art.
+- **Assets (committed):** Android `androidApp/.../res/drawable-nodpi/ic_exercise_<slug>.png`; iOS `iosApp/iosApp/Assets.xcassets/Exercise<Slug>.imageset/`. The iOS asset catalog sets `ASSETCATALOG_COMPILER_APPICON_NAME: ""` in `project.yml` (there is no app icon yet).
+- **Display:** Android maps slug→`R.drawable` in `ui/ExerciseIconAsset.kt`; iOS maps slug→asset name via `exerciseIconAssetName(_:)` in `ExerciseView.swift`. Both fall back to the previous Material icon / SF Symbol when `exerciseIconSlug` returns null (Counting/Timed/MIE/patterns).
 
 ### Compose resources on iOS
 

@@ -100,9 +100,16 @@ struct ExerciseView: View {
     private var instructionsView: some View {
         VStack(spacing: 24) {
             Spacer()
-            Image(systemName: exerciseIcon)
-                .font(.system(size: 80))
-                .foregroundStyle(.teal)
+            if let asset = exerciseIconAssetName(exerciseName) {
+                Image(asset)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 80, height: 80)
+            } else {
+                Image(systemName: exerciseIcon)
+                    .font(.system(size: 80))
+                    .foregroundStyle(.teal)
+            }
             Text("Get ready for \(exerciseName)")
                 .font(.title2.bold())
             Text(exerciseDescription)
@@ -367,4 +374,15 @@ struct StatRow: View {
             Text(value).font(.headline)
         }
     }
+}
+
+/// Asset-catalog image name for an exercise's prebaked icon, or `nil` if the
+/// exercise has no baked art. The slug comes from the shared `exerciseIconSlug`
+/// registry; the name derivation mirrors the icon baker (`Exercise` + slug with
+/// its first letter capitalized, e.g. `floatball` -> `ExerciseFloatball`).
+func exerciseIconAssetName(_ exerciseName: String) -> String? {
+    guard let slug = ExerciseIconsKt.exerciseIconSlug(exerciseName: exerciseName) else {
+        return nil
+    }
+    return "Exercise" + slug.prefix(1).uppercased() + slug.dropFirst()
 }

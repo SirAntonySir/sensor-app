@@ -25,6 +25,16 @@ kotlin {
         }
     }
 
+    // Build-time-only target: hosts the icon baker (renders the static *Icon
+    // composables to PNG via Compose Desktop). Ships nothing to Android/iOS.
+    jvm("desktop") {
+        compilations.all {
+            kotlinOptions {
+                jvmTarget = "21"
+            }
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
@@ -50,7 +60,27 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
+        val desktopMain by getting
+        desktopMain.dependencies {
+            implementation(compose.desktop.currentOs)
+        }
     }
+}
+
+// Renders each ExerciseIcons entry to a 512x512 PNG and writes it into the
+// Android drawable dir and the iOS asset catalog. Regenerate after changing
+// animation art: `./gradlew :shared:bakeExerciseIcons`.
+tasks.register<JavaExec>("bakeExerciseIcons") {
+    group = "icons"
+    description = "Render exercise animation subjects to committed PNG icon assets."
+    val desktopMain = kotlin.targets.getByName("desktop").compilations.getByName("main")
+    dependsOn(desktopMain.compileTaskProvider)
+    classpath = desktopMain.output.allOutputs + desktopMain.runtimeDependencyFiles
+    mainClass.set("com.cloudhaus.sensorapp.tools.BakeIconsKt")
+    args(
+        "${rootProject.projectDir}/androidApp/src/androidMain/res/drawable-nodpi",
+        "${rootProject.projectDir}/iosApp/iosApp/Assets.xcassets",
+    )
 }
 
 compose.resources {

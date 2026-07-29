@@ -1,5 +1,6 @@
 package com.cloudhaus.sensorapp.ui.exercise
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -8,9 +9,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cloudhaus.sensorapp.ui.exerciseIconDrawable
 import com.cloudhaus.sensorapp.engine.*
 import com.cloudhaus.sensorapp.model.ExerciseType
 import com.cloudhaus.sensorapp.model.StepConfig
@@ -189,7 +192,12 @@ private fun InstructionsContent(exerciseName: String, onStart: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(exerciseIcon(exerciseName), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
+        val iconRes = exerciseIconDrawable(exerciseName)
+        if (iconRes != null) {
+            Image(painterResource(iconRes), null, modifier = Modifier.size(80.dp))
+        } else {
+            Icon(exerciseIcon(exerciseName), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
+        }
         Spacer(Modifier.height(24.dp))
         Text("Get ready for $exerciseName", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))

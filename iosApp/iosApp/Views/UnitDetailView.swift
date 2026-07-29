@@ -35,10 +35,17 @@ struct ExerciseRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.teal)
-                .frame(width: 32)
+            if let asset = exerciseIconAssetName(name) {
+                Image(asset)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 32, height: 32)
+            } else {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(.teal)
+                    .frame(width: 32)
+            }
 
             VStack(alignment: .leading) {
                 Text(name)

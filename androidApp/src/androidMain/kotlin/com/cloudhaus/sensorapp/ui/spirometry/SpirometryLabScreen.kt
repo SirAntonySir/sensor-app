@@ -97,10 +97,17 @@ fun SpirometryLabScreen(onBack: () -> Unit) {
         attemptIndex++
         sessions = store.sessions()
 
-        val series = SignalProcessing.toSeries(samples, baseline)
-        lastMetrics = ManoeuvreAnalyzer.analyze(series)
-        lastQuality = lastMetrics?.let { QualityChecker.check(series, it) }
-        lastStats = samplingStats(samples)
+        try {
+            val series = SignalProcessing.toSeries(samples, baseline)
+            lastMetrics = ManoeuvreAnalyzer.analyze(series)
+            lastQuality = lastMetrics?.let { QualityChecker.check(series, it) }
+            lastStats = samplingStats(samples)
+        } catch (e: IllegalArgumentException) {
+            // Too few distinct timestamps to analyze (e.g. stalled mock source)
+            lastMetrics = null
+            lastQuality = null
+            lastStats = null
+        }
     }
 
     Scaffold(

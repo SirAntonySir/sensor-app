@@ -9,10 +9,12 @@ private class FakeSpiroFileIo : SpiroFileIo {
     val files = mutableMapOf<String, String>()
     override fun writeText(relativePath: String, text: String) { files[relativePath] = text }
     override fun readText(relativePath: String): String? = files[relativePath]
-    override fun list(relativeDir: String): List<String> =
-        files.keys.filter { it.startsWith("$relativeDir/") }
-            .map { it.removePrefix("$relativeDir/").substringBefore('/') }
+    override fun list(relativeDir: String): List<String> {
+        val prefix = if (relativeDir.isEmpty()) "" else "$relativeDir/"
+        return files.keys.filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix).substringBefore('/') }
             .distinct()
+    }
     override fun delete(relativePath: String) {
         files.keys.filter { it == relativePath || it.startsWith("$relativePath/") }
             .forEach { files.remove(it) }

@@ -26,38 +26,12 @@ data class SessionMeta(
     val bestAttemptIndex: Int? = null,
 )
 
-private const val INDEX_PATH = "sessions.index"
-
 class SpirometrySessionStore(private val io: SpiroFileIo) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    // --- index helpers -------------------------------------------------------
-
-    private fun readIndex(): List<String> =
-        io.readText(INDEX_PATH)?.lines()?.filter { it.isNotBlank() } ?: emptyList()
-
-    private fun writeIndex(ids: List<String>) {
-        io.writeText(INDEX_PATH, ids.joinToString("\n"))
-    }
-
-    private fun addToIndex(sessionId: String) {
-        val ids = readIndex().toMutableList()
-        if (sessionId !in ids) {
-            ids.add(sessionId)
-            writeIndex(ids)
-        }
-    }
-
-    private fun removeFromIndex(sessionId: String) {
-        writeIndex(readIndex().filter { it != sessionId })
-    }
-
-    // --- public API ----------------------------------------------------------
 
     fun startSession(startedAtEpochMs: Long): SessionMeta {
         val meta = SessionMeta(id = "session-$startedAtEpochMs", startedAtEpochMs = startedAtEpochMs)
         io.writeText("${meta.id}/session.json", json.encodeToString(SessionMeta.serializer(), meta))
-        addToIndex(meta.id)
         return meta
     }
 
@@ -77,7 +51,7 @@ class SpirometrySessionStore(private val io: SpiroFileIo) {
     }
 
     fun sessions(): List<SessionMeta> =
-        readIndex()
+        io.list("").filter { it.startsWith("session-") }
             .mapNotNull { session(it) }
             .sortedByDescending { it.startedAtEpochMs }
 
@@ -91,8 +65,5 @@ class SpirometrySessionStore(private val io: SpiroFileIo) {
     fun attemptCsvPath(sessionId: String, index: Int): String =
         io.absolutePath("$sessionId/attempt-$index.csv")
 
-    fun delete(sessionId: String) {
-        io.delete(sessionId)
-        removeFromIndex(sessionId)
-    }
+    fun delete(sessionId: String) = io.delete(sessionId)
 }

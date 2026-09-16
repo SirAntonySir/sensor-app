@@ -1,4 +1,5 @@
 import SwiftUI
+import shared
 
 struct DashboardView: View {
     @ObservedObject var viewModel: SensorViewModel
@@ -26,9 +27,11 @@ struct DashboardView: View {
 
     private var headerSection: some View {
         VStack(spacing: 8) {
-            Image(systemName: "lungs.fill")
-                .font(.system(size: 60))
-                .foregroundStyle(.teal)
+            // Live spinning windmill, scaled up with its bottom faded into the
+            // background so it reads as part of the screen.
+            WindmillHeroView()
+                .frame(maxWidth: .infinity)
+                .frame(height: 190)
 
             Text("Breathing Exercises")
                 .font(.title2.bold())
@@ -58,29 +61,22 @@ struct UnitCard: View {
     let unit: ExerciseUnit
 
     var body: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(unit.isUnlocked ? Color.teal : Color.gray.opacity(0.3))
-                    .frame(width: 44, height: 44)
-
-                if let medal = unit.medal {
-                    Text(medal)
-                        .font(.title2)
-                } else if unit.isUnlocked {
-                    Text("\(unit.id)")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                } else {
-                    Image(systemName: "lock.fill")
-                        .foregroundStyle(.gray)
-                }
-            }
+        HStack(spacing: 20) {
+            // Big unit number instead of a badge/box.
+            Text("\(unit.id)")
+                .font(.system(size: 40, weight: .semibold, design: .rounded))
+                .foregroundStyle(unit.isUnlocked ? Color.teal : Color.secondary)
+                .frame(minWidth: 40)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(unit.name)
-                    .font(.headline)
-                    .foregroundStyle(unit.isUnlocked ? .primary : .secondary)
+                HStack(spacing: 8) {
+                    Text(unit.name)
+                        .font(.headline)
+                        .foregroundStyle(unit.isUnlocked ? .primary : .secondary)
+                    if let medal = unit.medal {
+                        Text(medal)
+                    }
+                }
 
                 Text(unit.exercises.joined(separator: ", "))
                     .font(.caption)
@@ -89,16 +85,24 @@ struct UnitCard: View {
 
             Spacer()
 
-            if unit.isUnlocked {
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.secondary)
-            }
+            Image(systemName: unit.isUnlocked ? "chevron.right" : "lock.fill")
+                .foregroundStyle(.secondary)
         }
         .padding()
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .opacity(unit.isUnlocked ? 1 : 0.6)
     }
+}
+
+// MARK: - Windmill Hero Bridge
+
+struct WindmillHeroView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        ComposeViewControllersKt.WindmillHeroViewController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
 #Preview {

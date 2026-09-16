@@ -3,8 +3,7 @@ package com.cloudhaus.sensorapp.ui.dashboard
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -18,8 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.cloudhaus.sensorapp.ui.animation.pinwheel.WindmillHero
 import com.cloudhaus.sensorapp.viewmodel.SensorViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,7 +54,7 @@ fun DashboardScreen(
             item {
                 HeaderSection()
             }
-            itemsIndexed(units) { index, unit ->
+            items(units) { unit ->
                 UnitCard(
                     unitName = unit.name,
                     exercises = unit.exercises,
@@ -61,7 +62,6 @@ fun DashboardScreen(
                     isUnlocked = unit.isUnlocked,
                     unitNumber = unit.id,
                     onClick = { onUnitClick(unit.id) },
-                    showLine = index < units.size - 1,
                 )
             }
         }
@@ -73,11 +73,17 @@ private fun HeaderSection() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp),
+            .padding(top = 8.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("🫁", style = MaterialTheme.typography.displayMedium)
-        Spacer(modifier = Modifier.height(8.dp))
+        // Live spinning windmill: scaled up (less padding) with its bottom faded
+        // into the background so it reads as part of the screen.
+        WindmillHero(
+            breath = 11f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(190.dp),
+        )
         Text(
             "Breathing Exercises",
             style = MaterialTheme.typography.titleLarge,
@@ -99,82 +105,61 @@ private fun UnitCard(
     isUnlocked: Boolean,
     unitNumber: Int,
     onClick: () -> Unit,
-    showLine: Boolean,
 ) {
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (isUnlocked) 1f else 0.5f),
+            .clip(RoundedCornerShape(16.dp))
+            .alpha(if (isUnlocked) 1f else 0.5f)
+            .clickable(onClick = onClick),
     ) {
-        // Timeline dot + line
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(48.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                shape = CircleShape,
-                color = if (isUnlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            // Big unit number instead of a badge/box.
+            Text(
+                "$unitNumber",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isUnlocked) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Spacer(modifier = Modifier.width(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(unitName, style = MaterialTheme.typography.titleMedium)
                     if (medal != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(medal, style = MaterialTheme.typography.titleMedium)
-                    } else if (isUnlocked) {
-                        Text(
-                            "$unitNumber",
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    } else {
-                        Icon(
-                            Icons.Default.Lock,
-                            contentDescription = "Locked",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    exercises.joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            if (showLine) {
-                Surface(
-                    modifier = Modifier
-                        .width(2.dp)
-                        .height(52.dp),
-                    color = if (isUnlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                ) {}
-            }
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Card content
-        Card(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(unitName, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        exercises.joinToString(", "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (isUnlocked) {
-                    Icon(
-                        Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Spacer(modifier = Modifier.width(12.dp))
+            if (isUnlocked) {
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = "Locked",
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

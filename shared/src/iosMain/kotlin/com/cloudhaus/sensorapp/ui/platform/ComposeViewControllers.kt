@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import com.cloudhaus.sensorapp.engine.ExerciseState
 import com.cloudhaus.sensorapp.ui.animation.ExerciseAnimationRouter
+import com.cloudhaus.sensorapp.ui.animation.pinwheel.WindmillHero
 import kotlinx.coroutines.flow.StateFlow
 import platform.UIKit.UIViewController
 
@@ -27,4 +28,18 @@ fun ExerciseAnimationViewController(
         )
         else -> {}
     }
+}
+
+/** Live spinning windmill for the dashboard hero, driven at a steady breath. */
+@OptIn(androidx.compose.runtime.ExperimentalComposeApi::class)
+fun WindmillHeroViewController(): UIViewController = ComposeUIViewController(
+    configure = {
+        enforceStrictPlistSanityCheck = false
+        opaque = false
+    }
+) {
+    WindmillHero(
+        breath = 11f,
+        modifier = Modifier.fillMaxSize(),
+    )
 }

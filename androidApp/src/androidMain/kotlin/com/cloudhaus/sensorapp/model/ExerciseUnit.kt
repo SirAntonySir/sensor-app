@@ -17,10 +17,16 @@ data class ExerciseUnit(
 
     companion object {
         val allUnits = listOf(
-            // Unit 1: exercises with prebaked animation icons.
-            ExerciseUnit(1, "Unit 1", listOf("FloatBall", "Windmill", "Candle", "Dandelion"), isUnlocked = true),
-            // Unit 2: breathing-pattern exercises (no bespoke icon yet).
-            ExerciseUnit(2, "Unit 2", listOf("MIE", "4-0-4", "4-1-5", "4-2-5", "4-3-5", "4-7-11")),
+            // Unit 1: showcase of the exercises with prebaked animation icons.
+            ExerciseUnit(1, "Warm Up", listOf("FloatBall", "Windmill", "Candle", "Dandelion"), isUnlocked = true),
+            // Units 2-8: progression mixing breathing patterns with animated exercises.
+            ExerciseUnit(2, "Find Your Rhythm", listOf("MIE", "4-0-4", "FloatBall")),
+            ExerciseUnit(3, "Deep Focus", listOf("4-1-5", "Candle", "Windmill")),
+            ExerciseUnit(4, "Steady Flow", listOf("4-2-5", "Windmill", "Dandelion")),
+            ExerciseUnit(5, "Calm & Center", listOf("4-2-5", "Candle")),
+            ExerciseUnit(6, "Endurance", listOf("4-7-11", "Windmill")),
+            ExerciseUnit(7, "Inner Balance", listOf("4-3-5", "Windmill", "Candle")),
+            ExerciseUnit(8, "Mastery", listOf("4-7-11", "Windmill", "Dandelion")),
         )
     }
 }

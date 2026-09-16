@@ -8,6 +8,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.cloudhaus.sensorapp.ui.dashboard.DashboardScreen
+import com.cloudhaus.sensorapp.ui.debug.SensorDebugScreen
 import com.cloudhaus.sensorapp.ui.exercise.ExerciseScreen
 import com.cloudhaus.sensorapp.ui.settings.SettingsScreen
 import com.cloudhaus.sensorapp.ui.unit.UnitDetailScreen
@@ -28,7 +29,13 @@ fun SensorNavGraph(viewModel: SensorViewModel = viewModel()) {
             )
         }
         composable("settings") {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSensorDebug = { navController.navigate("debug") },
+            )
+        }
+        composable("debug") {
+            SensorDebugScreen(onBack = { navController.popBackStack() })
         }
         composable(
             "unit/{unitId}",

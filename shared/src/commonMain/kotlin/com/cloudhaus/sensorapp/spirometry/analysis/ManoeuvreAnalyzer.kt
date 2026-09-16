@@ -1,5 +1,21 @@
 package com.cloudhaus.sensorapp.spirometry.analysis
 
+/**
+ * Forced expiratory spirometry metrics computed from a flow-volume curve.
+ *
+ * @param fetS Forced exhalation time (time-zero → [endIdx]). **Recording-bounded:**
+ *   On a recording that continues past the blow (i.e., beyond the manoeuvre window),
+ *   [fetS] measures blow start to end-of-quiet-tail, not the true forced-exhalation time.
+ *   Consequence: quality checks keyed on FET (e.g., "plateau detection") can under-fire
+ *   on long lab captures. Phase 2's guided measurement flow must delimit the manoeuvre
+ *   window before FET is clinically meaningful.
+ *
+ * @param endIdx Trailing edge of the sustained low-flow run (the last index where flow
+ *   has been below [ManoeuvreAnalyzer.END_FLOW_LS] for ≥ [ManoeuvreAnalyzer.END_SUSTAIN_S]).
+ *   Measures quiet tail, not true expiration end. Measuring plateau at the first low-flow
+ *   crossing instead is mathematically unpassable: flow exceeds the threshold throughout
+ *   the prior second, so volume gain is always > 25 ml.
+ */
 data class SpiroMetrics(
     val fvcL: Double,
     val fev1L: Double,

@@ -24,20 +24,38 @@ object SignalProcessing {
         }
     }
 
+    /**
+     * Converts a raw list of [SpiroSample]s into a [FlowVolumeSeries].
+     *
+     * **Pipeline design:** volume (`volumeL`) is intentionally NOT pre-smoothed. Volume is derived
+     * directly from the pressure signal and is never differentiated, so noise is not amplified, and
+     * this keeps `volumeL[0]` exactly 0. Smoothing is applied to *flow* after differentiation,
+     * because differentiation amplifies noise and that is where smoothing is beneficial.
+     * Changing this pipeline order requires bumping [SPIRO_ANALYSIS_VERSION].
+     *
+     * **Duplicate timestamps:** batched sensor delivery can repeat timestamps, which would produce
+     * NaN flow values (division by zero dt). Duplicate samples are silently dropped (first sample
+     * of any duplicate run is kept) before any computation. Use [samplingStats]`.batchedShare` to
+     * observe batching in the original data.
+     */
     fun toSeries(
         samples: List<SpiroSample>,
         baselineHpa: Double,
         kLPerHpa: Double = DEFAULT_K_L_PER_HPA,
         smoothWindow: Int = 5,
     ): FlowVolumeSeries {
-        require(samples.size >= 2) { "need at least 2 samples" }
-        val t0 = samples.first().timestampNs
-        val t = DoubleArray(samples.size) { (samples[it].timestampNs - t0) / 1e9 }
-        val v = DoubleArray(samples.size) { (samples[it].pressureHpa - baselineHpa) * kLPerHpa }
-        val flow = DoubleArray(samples.size) { i ->
+        val clean = ArrayList<SpiroSample>(samples.size)
+        for (s in samples) {
+            if (clean.isEmpty() || s.timestampNs > clean.last().timestampNs) clean += s
+        }
+        require(clean.size >= 2) { "need at least 2 samples with distinct timestamps" }
+        val t0 = clean.first().timestampNs
+        val t = DoubleArray(clean.size) { (clean[it].timestampNs - t0) / 1e9 }
+        val v = DoubleArray(clean.size) { (clean[it].pressureHpa - baselineHpa) * kLPerHpa }
+        val flow = DoubleArray(clean.size) { i ->
             when (i) {
                 0 -> 0.0
-                samples.lastIndex -> (v[i] - v[i - 1]) / (t[i] - t[i - 1])
+                clean.lastIndex -> (v[i] - v[i - 1]) / (t[i] - t[i - 1])
                 else -> (v[i + 1] - v[i - 1]) / (t[i + 1] - t[i - 1])
             }
         }

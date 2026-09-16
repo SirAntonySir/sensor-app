@@ -25,6 +25,21 @@ class SignalProcessingTest {
     }
 
     @Test
+    fun duplicateTimestampsAreDroppedNotNaN() {
+        val samples = listOf(
+            SpiroSample(0L, 1000.0),
+            SpiroSample(20_000_000L, 1000.5),
+            SpiroSample(20_000_000L, 1000.6), // batched duplicate
+            SpiroSample(40_000_000L, 1001.0),
+            SpiroSample(60_000_000L, 1001.5),
+        )
+        val s = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
+        assertEquals(4, s.timeS.size)
+        assertTrue(s.flowLs.none { it.isNaN() }, "flow must not contain NaN: ${s.flowLs.toList()}")
+        assertTrue(s.volumeL.none { it.isNaN() })
+    }
+
+    @Test
     fun samplingStatsDetectsRateAndGaps() {
         val samples = (0 until 100).map { SpiroSample(it * 25_000_000L, 1000.0) } // 40 Hz
         val stats = samplingStats(samples)

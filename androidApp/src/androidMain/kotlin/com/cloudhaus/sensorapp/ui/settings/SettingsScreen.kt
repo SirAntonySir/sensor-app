@@ -23,7 +23,7 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit, onOpenSpiroLab: () -> Unit = {}) {
     val context = LocalContext.current
     val logger = koinInject<SensorLogger>()
     val settings = koinInject<AndroidAppSettings>()
@@ -109,6 +109,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit) {
                         Text("Sensor debug")
                         Text(
                             "Live pressure chart and per-session recordings",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenSpiroLab)
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Spirometry lab")
+                        Text(
+                            "Record, store and analyse spirometry attempts",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

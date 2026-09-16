@@ -90,6 +90,10 @@ Exercises that have real animation art show it as their list/pre-start icon. The
 
 `shared/build.gradle.kts` sets `packageOfResClass = "com.cloudhaus.sensorapp.resources"`. The Xcode `postBuildScripts` step in `iosApp/project.yml` copies `shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources` into the app bundle at `compose-resources/composeResources/com.cloudhaus.sensorapp.resources/` — this path is what Compose Multiplatform's resource loader expects at runtime on iOS. Don't rename either side without changing the other.
 
+### Spirometry (measurement mode, in progress)
+
+Standalone measurement mode (spec: docs/superpowers/specs/2026-09-16-spirometrie-modus-spezifikation.pdf) — deliberately NOT an `ExerciseType`. Three layers under `shared/.../spirometry/`: `capture/` (ring buffer over sensor-hub `timestampNs`, no computation), `store/` (`SpirometrySessionStore` persists raw attempt CSVs + versioned JSON metadata under `filesDir/spirometry/`), `analysis/` (pure, versioned via `SPIRO_ANALYSIS_VERSION`; runs on stored data only — FVC/FEV1/PEF/FEF25-75/FET/BEV, quality checks, session evaluation). Android dev entry point: Settings → Developer → Spirometry lab. Volume conversion uses the uncalibrated `DEFAULT_K_L_PER_HPA` until the Phase-4 calibration mode exists. Health data stays local (DSGVO Art. 9) — do not sync via Supabase.
+
 ### Persistence
 
 Supabase (`postgrest-kt`, `auth-kt`) is in shared `commonMain` deps but no client is wired up yet — both `SensorViewModel`s currently hold completion state in memory only. Schema and auth strategy are sketched in `docs/IMPLEMENTATION_PLAN.md` Phase 5.

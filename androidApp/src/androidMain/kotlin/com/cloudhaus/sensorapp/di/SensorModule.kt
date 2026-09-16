@@ -8,6 +8,8 @@ import com.cloudhaus.sensorapp.sensor.DebugSessionStore
 import com.cloudhaus.sensorapp.sensor.SensorLogger
 import com.cloudhaus.sensorapp.sensor.SensorSourceProvider
 import com.cloudhaus.sensorapp.settings.AndroidAppSettings
+import com.cloudhaus.sensorapp.spirometry.store.AndroidSpiroFileIo
+import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 import java.io.File
@@ -21,4 +23,5 @@ val androidSensorModule = module {
     single<SensorLogger> { AndroidSensorLogger(androidContext()) }
     single { DebugSessionStore(File(androidContext().filesDir, "debug-sessions")) }
     single { AndroidAppSettings(androidContext()) }
+    single { SpirometrySessionStore(AndroidSpiroFileIo(File(androidContext().filesDir, "spirometry"))) }
 }

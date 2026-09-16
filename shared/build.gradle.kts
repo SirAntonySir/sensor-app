@@ -38,6 +38,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.supabase.postgrest)
             implementation(libs.supabase.auth)
             implementation(libs.ktor.client.core)

@@ -15,4 +15,8 @@ class AndroidSensorSourceProvider(
         get() = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE) != null
 
     override fun createReal(): SensorSource = AndroidBarometerSource(sensorManager)
+
+    override fun createForMeasurement(forceMock: Boolean): SensorSource =
+        if (forceMock || !barometerAvailable) MockSensorSource()
+        else AndroidBarometerSource(sensorManager, samplingPeriodUs = SensorManager.SENSOR_DELAY_FASTEST)
 }

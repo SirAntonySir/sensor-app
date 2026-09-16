@@ -18,6 +18,9 @@ interface SensorSourceProvider {
      * hardware source. The caller owns the returned source's start/stop.
      */
     fun create(forceMock: Boolean = false): SensorSource
+
+    /** Max-rate source for spirometry capture. Defaults to the normal source. */
+    fun createForMeasurement(forceMock: Boolean = false): SensorSource = create(forceMock)
 }
 
 /**

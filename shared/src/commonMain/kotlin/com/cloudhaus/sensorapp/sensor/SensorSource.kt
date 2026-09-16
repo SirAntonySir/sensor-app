@@ -15,7 +15,8 @@ interface SensorSource {
 
 data class PressureReading(
     val pressure: Double,       // hPa
-    val timestampMs: Long,
+    val timestampMs: Long,      // wall clock, epoch ms (existing consumers)
+    val timestampNs: Long = timestampMs * 1_000_000, // monotonic sensor-hub timestamp
 )
 
 object BarometerThresholds {

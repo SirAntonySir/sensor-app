@@ -38,7 +38,11 @@ class AndroidBarometerSource(
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             _pressureFlow.tryEmit(
-                PressureReading(event.values[0].toDouble(), currentTimeMillis())
+                PressureReading(
+                    pressure = event.values[0].toDouble(),
+                    timestampMs = currentTimeMillis(),
+                    timestampNs = event.timestamp, // sensor-hub clock, ns since boot
+                )
             )
         }
 

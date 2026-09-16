@@ -34,7 +34,11 @@ class IosBarometerSource : SensorSource {
     override fun start() {
         altimeter.startRelativeAltitudeUpdatesToQueue(NSOperationQueue.mainQueue) { data, _ ->
             val kpa = data?.pressure?.doubleValue ?: return@startRelativeAltitudeUpdatesToQueue
-            _pressureFlow.tryEmit(PressureReading(kpa * 10.0, currentTimeMillis()))
+            _pressureFlow.tryEmit(PressureReading(
+                pressure = kpa * 10.0,
+                timestampMs = currentTimeMillis(),
+                timestampNs = (data.timestamp * 1_000_000_000).toLong(),
+            ))
         }
     }
 

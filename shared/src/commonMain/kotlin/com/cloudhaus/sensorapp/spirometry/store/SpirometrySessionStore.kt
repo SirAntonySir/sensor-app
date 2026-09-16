@@ -44,7 +44,9 @@ class SpirometrySessionStore(private val io: SpiroFileIo) {
     }
 
     fun session(sessionId: String): SessionMeta? =
-        io.readText("$sessionId/session.json")?.let { json.decodeFromString(SessionMeta.serializer(), it) }
+        io.readText("$sessionId/session.json")?.let {
+            runCatching { json.decodeFromString(SessionMeta.serializer(), it) }.getOrNull()
+        }
 
     fun updateSession(meta: SessionMeta) {
         io.writeText("${meta.id}/session.json", json.encodeToString(SessionMeta.serializer(), meta))

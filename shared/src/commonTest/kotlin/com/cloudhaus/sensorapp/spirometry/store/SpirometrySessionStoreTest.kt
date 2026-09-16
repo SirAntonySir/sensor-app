@@ -58,4 +58,15 @@ class SpirometrySessionStoreTest {
         assertNull(store.session(s.id))
         assertEquals(emptyList(), store.sessions())
     }
+
+    @Test
+    fun corruptSessionJsonIsSkippedNotFatal() {
+        val io = FakeSpiroFileIo()
+        val store = SpirometrySessionStore(io)
+        store.startSession(1000L)
+        store.startSession(2000L)
+        io.files["session-1000/session.json"] = "{ truncated"
+        assertEquals(listOf("session-2000"), store.sessions().map { it.id })
+        assertNull(store.session("session-1000"))
+    }
 }

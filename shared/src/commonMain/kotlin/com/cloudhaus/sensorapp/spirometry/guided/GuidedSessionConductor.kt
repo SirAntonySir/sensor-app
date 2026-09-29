@@ -1,0 +1,157 @@
+package com.cloudhaus.sensorapp.spirometry.guided
+
+import com.cloudhaus.sensorapp.spirometry.analysis.AttemptQuality
+import com.cloudhaus.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+import com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzer
+import com.cloudhaus.sensorapp.spirometry.analysis.QualityChecker
+import com.cloudhaus.sensorapp.spirometry.analysis.SPIRO_ANALYSIS_VERSION
+import com.cloudhaus.sensorapp.spirometry.analysis.SessionEvaluation
+import com.cloudhaus.sensorapp.spirometry.analysis.SessionEvaluator
+import com.cloudhaus.sensorapp.spirometry.analysis.SignalProcessing
+import com.cloudhaus.sensorapp.spirometry.analysis.SpiroMetrics
+import com.cloudhaus.sensorapp.spirometry.analysis.feedbackDe
+import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.cloudhaus.sensorapp.spirometry.store.AttemptMeta
+import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
+
+/** Conducts a full §5 session above per-attempt machines. Sample-driven like the machine. */
+class GuidedSessionConductor(
+    private val store: SpirometrySessionStore,
+    private val policy: PromptPolicy,
+    private val nowEpochMs: () -> Long,
+    private val sensorSource: String,
+    private val deviceModel: String,
+    private val appVersion: String,
+    private var referencePeakHpa: Double? = null,
+    private val onReferencePeak: (Double) -> Unit = {},
+) {
+    data class AttemptOutcome(val index: Int, val metrics: SpiroMetrics?, val quality: AttemptQuality?)
+
+    sealed interface SessionPhase {
+        data object Preparation : SessionPhase
+        data class InAttempt(
+            val attemptIndex: Int,
+            val phase: GuidedAttemptMachine.Phase,
+            val instructionDe: String,
+        ) : SessionPhase
+        data class Feedback(
+            val attemptIndex: Int,
+            val metrics: SpiroMetrics?,
+            val quality: AttemptQuality?,
+            val feedbackDe: List<String>,
+            val evaluation: SessionEvaluation,
+        ) : SessionPhase
+        data class Pause(val remainingS: Int) : SessionPhase
+        data class Complete(val evaluation: SessionEvaluation, val outcomes: List<AttemptOutcome>) : SessionPhase
+        data class Stopped(val messageDe: String, val outcomes: List<AttemptOutcome>) : SessionPhase
+    }
+
+    var phase: SessionPhase = SessionPhase.Preparation
+        private set
+    var sessionId: String? = null
+        private set
+
+    private var machine: GuidedAttemptMachine? = null
+    private val outcomes = mutableListOf<AttemptOutcome>()
+    // Recreated per pause so it always uses the current reference peak (a stale
+    // low fallback threshold would let normal breathing falsely stop the session).
+    private var pauseAbortGesture: StartGestureDetector? = null
+    private var pauseStartNs = -1L
+    private var pauseAnnounced = false
+
+    fun confirmPreparation() {
+        if (phase is SessionPhase.Preparation) startAttempt()
+    }
+
+    private fun startAttempt() {
+        machine = GuidedAttemptMachine(policy, referencePeakHpa)
+        phase = SessionPhase.InAttempt(outcomes.size, GuidedAttemptMachine.Phase.Ready(0.0), GuidedPromptsDe.READY)
+    }
+
+    fun onSample(s: SpiroSample): List<PromptEvent> = when (phase) {
+        is SessionPhase.InAttempt -> {
+            val m = machine ?: return emptyList()
+            val events = m.onSample(s)
+            when (m.phase) {
+                GuidedAttemptMachine.Phase.Done, GuidedAttemptMachine.Phase.Aborted ->
+                    phase = finishAttempt(m.result ?: m.snapshotResult())
+                else -> phase = SessionPhase.InAttempt(outcomes.size, m.phase, m.instructionDe)
+            }
+            events
+        }
+        is SessionPhase.Pause -> stepPause(s)
+        else -> emptyList()
+    }
+
+    private fun finishAttempt(r: AttemptResult): SessionPhase {
+        val sid = sessionId ?: store.startSession(nowEpochMs()).id.also { sessionId = it }
+        val index = outcomes.size
+        store.appendAttempt(
+            sid, r.samples,
+            AttemptMeta(
+                index = index,
+                startedAtEpochMs = nowEpochMs(),
+                sensorSource = sensorSource,
+                deviceModel = deviceModel,
+                appVersion = appVersion,
+                analysisVersion = SPIRO_ANALYSIS_VERSION,
+                calibrationLPerHpa = DEFAULT_K_L_PER_HPA,
+                baselinePressureHpa = r.zeroBaselineHpa,
+                guided = true,
+                exhaleStartNs = r.exhaleStartNs,
+                exhaleEndNs = r.exhaleEndNs,
+            ),
+        )
+        // No detected exhale window (P5 timeout, external abort) -> the manoeuvre never
+        // happened; do NOT analyze unbounded, or the start-gesture blow masquerades as a
+        // tiny manoeuvre and phantom metrics reach the SessionEvaluator.
+        val analyzed = if (r.exhaleStartNs == null || r.exhaleEndNs == null) null else runCatching {
+            val series = SignalProcessing.toSeries(r.samples, r.zeroBaselineHpa)
+            val t0 = r.samples.first().timestampNs
+            val window = ((r.exhaleStartNs - t0) / 1e9 - GuidedTuning.EXHALE_WINDOW_LEAD_S)
+                .coerceAtLeast(0.0)..((r.exhaleEndNs - t0) / 1e9)
+            ManoeuvreAnalyzer.analyze(series, window)?.let { m ->
+                m to QualityChecker.check(series, m, sessionBestPef())
+            }
+        }.getOrNull()
+        outcomes += AttemptOutcome(index, analyzed?.first, analyzed?.second)
+        if (analyzed?.second?.acceptable == true) {
+            onReferencePeak(r.peakOverpressureHpa)
+            if (r.peakOverpressureHpa > (referencePeakHpa ?: 0.0)) {
+                referencePeakHpa = r.peakOverpressureHpa
+            }
+        }
+        val eval = evaluate()
+        sessionId?.let { id ->
+            store.session(id)?.let { store.updateSession(it.copy(bestAttemptIndex = eval.bestAttemptIndex)) }
+        }
+        return SessionPhase.Feedback(
+            attemptIndex = index,
+            metrics = analyzed?.first,
+            quality = analyzed?.second,
+            feedbackDe = analyzed?.second?.issues?.map { feedbackDe(it) }
+                ?.ifEmpty { emptyList() }
+                ?: listOf(GuidedPromptsDe.UNANALYZABLE),
+            evaluation = eval,
+        )
+    }
+
+    private fun sessionBestPef(): Double? =
+        outcomes.mapNotNull { it.metrics?.pefLs }.maxOrNull()
+
+    private fun evaluate(): SessionEvaluation {
+        val analyzable = outcomes.mapNotNull { o ->
+            val m = o.metrics ?: return@mapNotNull null
+            val q = o.quality ?: return@mapNotNull null
+            m to q
+        }
+        // Note: SessionEvaluator's attemptLimitReached sees only analyzable attempts;
+        // the conductor enforces the §5 cap on TOTAL attempts itself (Task 10).
+        return SessionEvaluator.evaluate(analyzable)
+    }
+
+    // Implemented in Task 10:
+    fun confirmFeedback() {}
+    fun abortAttempt() {}
+    private fun stepPause(s: SpiroSample): List<PromptEvent> = emptyList()
+}

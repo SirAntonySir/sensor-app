@@ -59,6 +59,7 @@ class GuidedAttemptMachine(
     private var lastCountdownSecond = 0
 
     // Tidal
+    private var tidalEnteredNs = -1L
     private var cycles = 0
     private var tidalSide = 0
 
@@ -131,6 +132,7 @@ class GuidedAttemptMachine(
             zeroBaseline = zeroWindow.average()
             cycles = 0
             tidalSide = 0
+            tidalEnteredNs = s.timestampNs
             phase = Phase.Tidal(0)
             events += PromptEvent.Tone(ToneKind.Start)
             events += PromptEvent.Say(GuidedPromptsDe.TIDAL)
@@ -148,7 +150,9 @@ class GuidedAttemptMachine(
             cycles++
             tidalSide = -1
         }
-        if (cycles >= GuidedTuning.TIDAL_CYCLES) {
+        // Exit only after the announcement had time to finish (instruction grace).
+        val graceOver = (s.timestampNs - tidalEnteredNs) / 1e9 >= GuidedTuning.INSTRUCTION_GRACE_S
+        if (cycles >= GuidedTuning.TIDAL_CYCLES && graceOver) {
             inhaleEnteredNs = s.timestampNs
             inhaleMin = Double.MAX_VALUE
             inhaleMinNs = -1L
@@ -171,7 +175,9 @@ class GuidedAttemptMachine(
         val deepEnough = inhaleMin < zeroBaseline - GuidedTuning.INHALE_DROP_FRACTION * refPeak
         val plateau = inhaleMinNs > 0 &&
             (s.timestampNs - inhaleMinNs) / 1e9 >= GuidedTuning.INHALE_PLATEAU_S
-        if (deepEnough && plateau) {
+        // Exit only after the announcement had time to finish (instruction grace).
+        val graceOver = (s.timestampNs - inhaleEnteredNs) / 1e9 >= GuidedTuning.INSTRUCTION_GRACE_S
+        if (deepEnough && plateau && graceOver) {
             exhaleEnteredNs = s.timestampNs
             exhaleStartNs = null
             exhaleEndNs = null

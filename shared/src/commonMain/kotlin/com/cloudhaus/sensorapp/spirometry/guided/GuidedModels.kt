@@ -56,6 +56,10 @@ object GuidedTuning {
     const val EXHALE_START_FRACTION = 0.10    // overpressure marking exhale onset
     const val EXHALE_WAIT_TIMEOUT_S = 8.0     // P5 without any exhale -> abort
     const val INHALE_WAIT_TIMEOUT_S = 15.0   // generous — a deep inhale takes seconds; hitting this means genuinely stuck; mirrors EXHALE_WAIT_TIMEOUT_S so the user is never trapped in the box
+    // A phase may not exit before its announcement had time to finish, even if
+    // the signal condition is already met (field feedback 2026-09-29: fast
+    // transitions cut off the running instruction). Data capture is unaffected.
+    const val INSTRUCTION_GRACE_S = 3.0
     const val ENCOURAGE_INTERVAL_S = 1.5      // §3 P5: Ansporn alle 1,5 s
     const val EXHALE_MAX_S = 12.0             // hard cap; plateau is the normal end
     const val LIVE_MIN_EXHALE_S = 3.0         // earliest the live plateau may end the blow

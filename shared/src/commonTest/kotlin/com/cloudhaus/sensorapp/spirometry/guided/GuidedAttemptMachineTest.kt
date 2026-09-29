@@ -172,6 +172,27 @@ class GuidedAttemptMachineTest {
     }
 
     @Test
+    fun phaseExitWaitsForInstructionGrace() {
+        // Field feedback 2026-09-29: transitions fired while the announcement
+        // was still being spoken. A phase may not exit before
+        // INSTRUCTION_GRACE_S even if its signal condition is already met.
+        val m = machine()
+        // Zeroing completes at a known time; the quiet segment is exactly the
+        // 2 s window, so Tidal entry coincides with the end of the prefix.
+        val prefix = GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(2.0).build()
+        feed(m, prefix)
+        assertIs<GuidedAttemptMachine.Phase.Tidal>(m.phase)
+        // Three very fast breath cycles: signal condition met after ~2.4 s.
+        val t0 = prefix.last().timestampNs / 1e9 + 0.025
+        feed(m, GuidedTraceBuilder(t0S = t0).tidal(3, 30.0, periodS = 0.8).build())
+        assertIs<GuidedAttemptMachine.Phase.Tidal>(m.phase,
+            "exit before the 3 s instruction grace must not happen")
+        // After the grace elapses the pending condition releases the phase.
+        feed(m, GuidedTraceBuilder(t0S = t0 + 2.4 + 0.025).tidal(1, 30.0, periodS = 0.8).quiet(0.5).build())
+        assertEquals(GuidedAttemptMachine.Phase.MaxInhale, m.phase)
+    }
+
+    @Test
     fun realBoxBlowIsNotTruncatedAtOneSecond() {
         // Regression for the 2026-09-29 field failure: a real box produces
         // ~11 hPa peak overpressure (not the synthetic 400), so the old

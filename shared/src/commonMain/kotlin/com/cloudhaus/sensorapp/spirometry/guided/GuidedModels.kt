@@ -48,6 +48,12 @@ object GuidedTuning {
     const val INHALE_WAIT_TIMEOUT_S = 15.0   // generous — a deep inhale takes seconds; hitting this means genuinely stuck; mirrors EXHALE_WAIT_TIMEOUT_S so the user is never trapped in the box
     const val ENCOURAGE_INTERVAL_S = 1.5      // §3 P5: Ansporn alle 1,5 s
     const val EXHALE_MAX_S = 12.0             // hard cap; plateau is the normal end
+    const val LIVE_MIN_EXHALE_S = 3.0         // earliest the live plateau may end the blow
+    // Trailing-1s pressure gain below this share of the attempt's peak = live
+    // plateau. 0.006 makes the live cut coincide with the offline 25 ml
+    // plateau criterion on the synthetic full-blow profile (2.5/400), while
+    // staying scale-free for real boxes whose peaks are ~40x smaller.
+    const val LIVE_PLATEAU_PEAK_FRACTION = 0.006
     const val RECOVERY_S = 5.0                // §3 P6
     const val EXHALE_WINDOW_LEAD_S = 0.5      // analyzer window starts this early
     const val STALL_NOTICE_S = 1.5            // screen shows notice after this w/o samples

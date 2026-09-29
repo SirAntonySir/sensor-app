@@ -212,8 +212,12 @@ class GuidedAttemptMachine(
         val sinceStartS = (s.timestampNs - start) / 1e9
         phase = Phase.ForcedExhale(sinceStartS)
 
-        // Live plateau (transition-only, spec §7 layering): overpressure gain
-        // across the trailing second below the 25 ml equivalent.
+        // Live end-of-exhale (transition-only, spec §7 layering). Scale-free:
+        // the trailing-second pressure gain is compared against a FRACTION of
+        // this attempt's own peak overpressure, never an absolute hPa value.
+        // A real box produces ~10 hPa peaks, not the synthetic-k 400 hPa — an
+        // absolute threshold truncated real blows at the earliest gate
+        // (field session 2026-09-29, see realBoxBlowIsNotTruncatedAtOneSecond).
         plateauWindow.addLast(s)
         var oneSecondAgo: SpiroSample? = null
         while (plateauWindow.isNotEmpty() &&
@@ -222,10 +226,9 @@ class GuidedAttemptMachine(
             oneSecondAgo = plateauWindow.removeFirst()
         }
         val liveGainHpa = oneSecondAgo?.let { s.pressureHpa - it.pressureHpa }
-        val livePlateauHpa =
-            com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzer.PLATEAU_VOLUME_L /
-                com.cloudhaus.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
-        val plateauReached = sinceStartS >= 1.0 && liveGainHpa != null && liveGainHpa < livePlateauHpa
+        val gainFloorHpa = GuidedTuning.LIVE_PLATEAU_PEAK_FRACTION * peakOverpressure
+        val plateauReached = sinceStartS >= GuidedTuning.LIVE_MIN_EXHALE_S &&
+            liveGainHpa != null && liveGainHpa < gainFloorHpa
         if (plateauReached || sinceStartS >= GuidedTuning.EXHALE_MAX_S) {
             exhaleEndNs = s.timestampNs
             recoveryEnteredNs = s.timestampNs

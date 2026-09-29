@@ -170,4 +170,32 @@ class GuidedAttemptMachineTest {
         assertTrue(events.contains(PromptEvent.Say(GuidedPromptsDe.EXHALE)))
         assertTrue(events.contains(PromptEvent.Say(GuidedPromptsDe.RECOVERY)))
     }
+
+    @Test
+    fun realBoxBlowIsNotTruncatedAtOneSecond() {
+        // Regression for the 2026-09-29 field failure: a real box produces
+        // ~11 hPa peak overpressure (not the synthetic 400), so the old
+        // absolute 2.5 hPa/s live-plateau threshold ended this very blow
+        // after 1.2 s while pressure was still rising.
+        val base = RealBoxTraces.BASELINE_HPA
+        val m = GuidedAttemptMachine(
+            PromptPolicy.ContinuousCoaching,
+            referencePeakHpa = RealBoxTraces.REFERENCE_PEAK_HPA,
+        )
+        // Synthetic approach phases at real-box scale...
+        val prefix = GuidedTraceBuilder(baselineHpa = base)
+            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
+            .tidal(3, 1.0).quiet(0.3).inhale(2.0).build()
+        feed(m, prefix)
+        assertIs<GuidedAttemptMachine.Phase.ForcedExhale>(m.phase)
+        // ...then the REAL recorded blow, spliced onto the timeline.
+        val real = RealBoxTraces.attempt0Exhale(prefix.last().timestampNs + 25_000_000L)
+        feed(m, real)
+        // Finish the recovery window with quiet at baseline.
+        feed(m, GuidedTraceBuilder(baselineHpa = base, t0S = real.last().timestampNs / 1e9 + 0.025).quiet(4.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
+        val r = assertNotNull(m.result)
+        val windowS = (assertNotNull(r.exhaleEndNs) - assertNotNull(r.exhaleStartNs)) / 1e9
+        assertTrue(windowS >= 2.5, "real blow truncated: exhale window only $windowS s (field bug: 1.2 s)")
+    }
 }

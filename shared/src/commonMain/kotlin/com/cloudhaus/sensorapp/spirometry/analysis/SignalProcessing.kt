@@ -2,8 +2,12 @@ package com.cloudhaus.sensorapp.spirometry.analysis
 
 import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
 
-const val SPIRO_ANALYSIS_VERSION = 1
-const val DEFAULT_K_L_PER_HPA = 0.01
+// v2: DEFAULT_K raised 0.01 -> 0.4 after the first real box session showed
+// ~11 hPa peak overpressure for a full blow (Pixel 7a, 2026-09-29) — the
+// rigid-10L assumption behind 0.01 was ~40x off. Still an interim value:
+// the real k comes from the Phase 4 calibration mode (spec §8).
+const val SPIRO_ANALYSIS_VERSION = 2
+const val DEFAULT_K_L_PER_HPA = 0.4
 
 class FlowVolumeSeries(val timeS: DoubleArray, val volumeL: DoubleArray, val flowLs: DoubleArray)
 

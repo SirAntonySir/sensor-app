@@ -36,14 +36,16 @@ class GuidedSessionConductorTest {
         sensorSource = "mock",
         deviceModel = "test",
         appVersion = "dev",
-        referencePeakHpa = 400.0,
+        referencePeakHpa = 10.0,
         onReferencePeak = onRefPeak,
     )
 
+    // Realistic box scale (field data 2026-09-29: ~10 hPa peak, k = 0.4 L/hPa),
+    // so the offline analysis sees human-plausible volumes.
     internal fun happyAttemptTrace(t0S: Double = 0.0): List<SpiroSample> =
         GuidedTraceBuilder(t0S = t0S)
-            .quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
-            .tidal(3, 30.0).quiet(0.3).inhale(60.0).forcedExhale().quiet(6.0)
+            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
+            .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpa = 0.4).quiet(6.0)
             .build()
 
     internal fun feed(c: GuidedSessionConductor, trace: List<SpiroSample>) =
@@ -81,7 +83,7 @@ class GuidedSessionConductorTest {
         val c = conductor(onRefPeak = { lastReported = it; reportCount++ })
         c.confirmPreparation()
         feed(c, happyAttemptTrace())
-        assertTrue(lastReported > 300.0, "peak ~400 hPa should be reported, got $lastReported")
+        assertTrue(lastReported > 8.0, "peak ~10 hPa should be reported, got $lastReported")
         assertEquals(1, reportCount, "first acceptable attempt fires once")
     }
 
@@ -127,8 +129,8 @@ class GuidedSessionConductorTest {
         repeat(8) {
             // Aborted/unanalyzable attempts (timeout in P5) still count toward the cap.
             val trace = GuidedTraceBuilder(t0S = t)
-                .quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
-                .tidal(3, 30.0).quiet(0.3).inhale(60.0).quiet(9.0).build()
+                .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
+                .tidal(3, 0.8).quiet(0.3).inhale(1.5).quiet(9.0).build()
             feed(c, trace)
             t = endOfTrace(trace) + 0.1
             if (it < 7) {
@@ -162,7 +164,7 @@ class GuidedSessionConductorTest {
         c.confirmPreparation()
         val t = runAttempt(c, 0.0)
         c.confirmFeedback()
-        feed(c, GuidedTraceBuilder(t0S = t + 0.1).quiet(2.0).overpressure(2.5, 150.0).build())
+        feed(c, GuidedTraceBuilder(t0S = t + 0.1).quiet(2.0).overpressure(2.5, 4.0).build())
         val stopped = assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
         assertEquals(GuidedPromptsDe.STOP_USER, stopped.messageDe)
     }
@@ -174,8 +176,8 @@ class GuidedSessionConductorTest {
         c.confirmPreparation()
         // Attempt 0: P5 timeout — no forced exhale, so unanalyzable.
         val unanalyzableTrace = GuidedTraceBuilder(t0S = 0.0)
-            .quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
-            .tidal(3, 30.0).quiet(0.3).inhale(60.0).quiet(9.0)
+            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
+            .tidal(3, 0.8).quiet(0.3).inhale(1.5).quiet(9.0)
             .build()
         feed(c, unanalyzableTrace)
         assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase).also { fb ->
@@ -210,7 +212,7 @@ class GuidedSessionConductorTest {
         val c = conductor(io)
         c.confirmPreparation()
         // Interrupt mid-tidal: partial data only.
-        feed(c, GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(3.0).tidal(1, 30.0).build())
+        feed(c, GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 4.0).quiet(3.0).tidal(1, 0.8).build())
         c.abortAttempt()
         val fb = assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase)
         assertEquals(listOf(GuidedPromptsDe.UNANALYZABLE), fb.feedbackDe)

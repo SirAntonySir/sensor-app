@@ -37,10 +37,14 @@ class GuidedTraceBuilder(
             if (te < fallS) baselineHpa - depthHpa * (te / fallS) else baselineHpa - depthHpa
         }
 
-    /** Forced exhale using the Phase 1 synthetic blow (k = 0.01 L/hPa -> 4 L peaks at +400 hPa). */
-    fun forcedExhale(fvcL: Double = 4.0, pefLs: Double = 8.0, durationS: Double = 8.0) =
+    /**
+     * Forced exhale using the Phase 1 synthetic blow. Default k = 0.01 L/hPa
+     * (4 L peak at +400 hPa, the original rigid-box assumption); pass the
+     * current DEFAULT_K_L_PER_HPA for realistic ~10 hPa peaks.
+     */
+    fun forcedExhale(fvcL: Double = 4.0, pefLs: Double = 8.0, durationS: Double = 8.0, kLPerHpa: Double = 0.01) =
         segment(durationS) { te ->
-            baselineHpa + SyntheticManoeuvre.volumeAt(te, fvcL, pefLs, 0.08) / 0.01
+            baselineHpa + SyntheticManoeuvre.volumeAt(te, fvcL, pefLs, 0.08) / kLPerHpa
         }
 
     fun build(): List<SpiroSample> = samples.toList()

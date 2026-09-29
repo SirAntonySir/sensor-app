@@ -1,6 +1,7 @@
 package com.cloudhaus.sensorapp.ui.spirometry
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
@@ -61,6 +62,8 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
     val liveLine = remember { ArrayDeque<Float>() }
 
     DisposableEffect(Unit) {
+        val savedOrientation = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
         SpiroSessionService.start(context)
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         activity?.let {
@@ -105,6 +108,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 WindowCompat.getInsetsController(it.window, it.window.decorView)
                     .show(WindowInsetsCompat.Type.systemBars())
             }
+            savedOrientation?.let { activity?.requestedOrientation = it }
             SpiroSessionService.stop(context)
             player.release()
         }

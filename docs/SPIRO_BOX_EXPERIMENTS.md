@@ -113,6 +113,24 @@ index end-to-end.
 
 ---
 
+## Follow-ups from the Phase 2 final review (decide with first box data)
+
+- **E1 addition — achievable inhale drop:** during a guided attempt, note how far
+  below baseline the P4 max-inhale actually pulls (hPa). The machine requires
+  10 % of the reference peak (`INHALE_DROP_FRACTION`); if real inhales fall short,
+  P4 never arms and a real blow can trigger the abort gesture instead. The fix
+  decision (treat sustained P4 overpressure as exhale onset vs. tune the
+  threshold) waits on this number.
+- **FVC zero-point rebase:** guided manoeuvres start from a below-baseline
+  inhale, but the analyzer measures volume from the zeroing baseline — guided
+  FVC is systematically low by the inhaled-from-box fraction and inhale-depth
+  variance feeds the 150 ml repeatability check. Once box data shows the
+  magnitude, rebase FVC to the exhale-window start (requires a
+  `SPIRO_ANALYSIS_VERSION` bump; stored raw data can be re-analyzed). Until
+  then, treat guided volumes as tuning data, not study results.
+
+---
+
 ## Remaining §10 decision (no experiment)
 
 Whether the mode is used only under supervision in a study or also for

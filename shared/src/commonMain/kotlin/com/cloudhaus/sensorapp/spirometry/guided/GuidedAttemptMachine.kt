@@ -76,7 +76,7 @@ class GuidedAttemptMachine(
 
     fun snapshotResult(): AttemptResult = AttemptResult(
         samples = capture.snapshot(),
-        zeroBaselineHpa = if (zeroWindow.isNotEmpty() || zeroBaseline != 0.0) zeroBaseline
+        zeroBaselineHpa = if (zeroBaseline != 0.0) zeroBaseline
         else capture.snapshot().firstOrNull()?.pressureHpa ?: 0.0,
         exhaleStartNs = exhaleStartNs,
         exhaleEndNs = exhaleEndNs,

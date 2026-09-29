@@ -16,9 +16,15 @@ import java.util.Locale
 /** Renders machine prompt events. Native German TTS per spec §4; never blocks the flow. */
 class PromptPlayer(context: Context) {
     @Volatile private var ttsReady = false
-    private val tts = TextToSpeech(context.applicationContext) { status ->
-        if (status == TextToSpeech.SUCCESS) ttsReady = true
-    }.also { it.language = Locale.GERMAN }
+    private lateinit var tts: TextToSpeech
+    init {
+        tts = TextToSpeech(context.applicationContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts.language = Locale.GERMAN
+                ttsReady = true
+            }
+        }
+    }
     private val tone = ToneGenerator(AudioManager.STREAM_MUSIC, VOLUME)
     private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= 31) {
         context.getSystemService(VibratorManager::class.java).defaultVibrator

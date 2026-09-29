@@ -144,14 +144,12 @@ class GuidedSessionConductor(
         outcomes.mapNotNull { it.metrics?.pefLs }.maxOrNull()
 
     private fun evaluate(): SessionEvaluation {
-        val analyzable = outcomes.mapNotNull { o ->
-            val m = o.metrics ?: return@mapNotNull null
-            val q = o.quality ?: return@mapNotNull null
-            m to q
-        }
+        val analyzable = outcomes.filter { it.metrics != null && it.quality != null }
+        val eval = SessionEvaluator.evaluate(analyzable.map { it.metrics!! to it.quality!! })
+        // Evaluator indexes its input list; remap to real attempt indices before anyone persists or displays it.
         // Note: SessionEvaluator's attemptLimitReached sees only analyzable attempts;
         // the conductor enforces the §5 cap on TOTAL attempts itself (Task 10).
-        return SessionEvaluator.evaluate(analyzable)
+        return eval.copy(bestAttemptIndex = eval.bestAttemptIndex?.let { analyzable[it].index })
     }
 
     fun confirmFeedback() {

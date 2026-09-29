@@ -168,6 +168,43 @@ class GuidedSessionConductorTest {
     }
 
     @Test
+    fun bestAttemptIndexMapsToRealIndexPastUnanalyzableAttempts() {
+        val io = FakeSpiroFileIo()
+        val c = conductor(io)
+        c.confirmPreparation()
+        // Attempt 0: P5 timeout — no forced exhale, so unanalyzable.
+        val unanalyzableTrace = GuidedTraceBuilder(t0S = 0.0)
+            .quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
+            .tidal(3, 30.0).quiet(0.3).inhale(60.0).quiet(9.0)
+            .build()
+        feed(c, unanalyzableTrace)
+        assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase).also { fb ->
+            assertEquals(null, fb.metrics, "attempt 0 must be unanalyzable")
+        }
+        c.confirmFeedback()
+        assertIs<GuidedSessionConductor.SessionPhase.Pause>(c.phase)
+        // 31 s of quiet to advance past the mandatory pause.
+        val t0 = unanalyzableTrace.last().timestampNs / 1e9
+        val pauseTrace = GuidedTraceBuilder(t0S = t0 + 0.1).quiet(31.0).build()
+        feed(c, pauseTrace)
+        assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
+        // Attempt 1: happy path — analyzable and acceptable.
+        val t1 = pauseTrace.last().timestampNs / 1e9
+        val happyTrace = happyAttemptTrace(t0S = t1 + 0.1)
+        feed(c, happyTrace)
+        val fb = assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase)
+        assertNotNull(fb.metrics, "attempt 1 must analyze")
+        // The evaluation's bestAttemptIndex must be 1 (real attempt index), not 0.
+        assertEquals(1, fb.evaluation.bestAttemptIndex,
+            "bestAttemptIndex should be 1 (real index), not 0 (evaluator-input index)")
+        // The session store must carry the same value.
+        val sid = assertNotNull(c.sessionId)
+        val sessionJson = assertNotNull(io.files["$sid/session.json"])
+        assertTrue("\"bestAttemptIndex\":1" in sessionJson.replace(" ", ""),
+            "session.json should record bestAttemptIndex=1, got: $sessionJson")
+    }
+
+    @Test
     fun externalAbortPersistsPartialAttemptAsRejected() {
         val io = FakeSpiroFileIo()
         val c = conductor(io)

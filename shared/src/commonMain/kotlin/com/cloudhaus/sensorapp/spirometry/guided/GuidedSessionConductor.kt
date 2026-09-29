@@ -53,6 +53,7 @@ class GuidedSessionConductor(
 
     private var machine: GuidedAttemptMachine? = null
     private val outcomes = mutableListOf<AttemptOutcome>()
+    private var sessionBestPeakHpa = 0.0
     // Recreated per pause so it always uses the current reference peak (a stale
     // low fallback threshold would let normal breathing falsely stop the session).
     private var pauseAbortGesture: StartGestureDetector? = null
@@ -116,9 +117,12 @@ class GuidedSessionConductor(
         }.getOrNull()
         outcomes += AttemptOutcome(index, analyzed?.first, analyzed?.second)
         if (analyzed?.second?.acceptable == true) {
-            onReferencePeak(r.peakOverpressureHpa)
-            if (r.peakOverpressureHpa > (referencePeakHpa ?: 0.0)) {
-                referencePeakHpa = r.peakOverpressureHpa
+            // Report the session's running best peak so the platform stores it; the callback is
+            // independent of injected cross-session reference, so the first acceptable attempt always fires.
+            if (r.peakOverpressureHpa > sessionBestPeakHpa) {
+                sessionBestPeakHpa = r.peakOverpressureHpa
+                onReferencePeak(r.peakOverpressureHpa)
+                referencePeakHpa = maxOf(referencePeakHpa ?: 0.0, r.peakOverpressureHpa)
             }
         }
         val eval = evaluate()

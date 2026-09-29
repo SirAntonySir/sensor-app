@@ -76,11 +76,13 @@ class GuidedSessionConductorTest {
 
     @Test
     fun referencePeakReportedForAcceptableAttempt() {
-        var reported = 0.0
-        val c = conductor(onRefPeak = { reported = it })
+        var reportCount = 0
+        var lastReported = 0.0
+        val c = conductor(onRefPeak = { lastReported = it; reportCount++ })
         c.confirmPreparation()
         feed(c, happyAttemptTrace())
-        assertTrue(reported > 300.0, "peak ~400 hPa should be reported, got $reported")
+        assertTrue(lastReported > 300.0, "peak ~400 hPa should be reported, got $lastReported")
+        assertEquals(1, reportCount, "first acceptable attempt fires once")
     }
 
     // ── Task 10 tests ──────────────────────────────────────────────────────────

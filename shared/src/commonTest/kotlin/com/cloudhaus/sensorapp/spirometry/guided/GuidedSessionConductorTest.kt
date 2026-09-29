@@ -127,11 +127,12 @@ class GuidedSessionConductorTest {
         c.confirmPreparation()
         var t = 0.0
         repeat(8) {
-            // Aborted/unanalyzable attempts (timeout in P5) still count toward the cap.
+            // Externally aborted attempts (no exhale window) still count toward the cap.
+            // (P5/P4 timeouts no longer abort — they retry the step.)
             val trace = GuidedTraceBuilder(t0S = t)
-                .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
-                .tidal(3, 0.8).quiet(0.3).inhale(1.5).quiet(9.0).build()
+                .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0).tidal(1, 0.8).build()
             feed(c, trace)
+            c.abortAttempt()
             t = endOfTrace(trace) + 0.1
             if (it < 7) {
                 c.confirmFeedback()
@@ -174,12 +175,12 @@ class GuidedSessionConductorTest {
         val io = FakeSpiroFileIo()
         val c = conductor(io)
         c.confirmPreparation()
-        // Attempt 0: P5 timeout — no forced exhale, so unanalyzable.
+        // Attempt 0: externally aborted mid-tidal — no exhale window, so unanalyzable.
         val unanalyzableTrace = GuidedTraceBuilder(t0S = 0.0)
-            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
-            .tidal(3, 0.8).quiet(0.3).inhale(1.5).quiet(9.0)
+            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0).tidal(1, 0.8)
             .build()
         feed(c, unanalyzableTrace)
+        c.abortAttempt()
         assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase).also { fb ->
             assertEquals(null, fb.metrics, "attempt 0 must be unanalyzable")
         }

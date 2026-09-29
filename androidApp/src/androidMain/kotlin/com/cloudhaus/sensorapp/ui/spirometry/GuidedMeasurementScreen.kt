@@ -24,6 +24,7 @@ import com.cloudhaus.sensorapp.BuildConfig
 import com.cloudhaus.sensorapp.sensor.SensorSourceProvider
 import com.cloudhaus.sensorapp.settings.AndroidAppSettings
 import com.cloudhaus.sensorapp.spirometry.SpiroSessionService
+import com.cloudhaus.sensorapp.spirometry.analysis.SessionEvaluator
 import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
 import com.cloudhaus.sensorapp.spirometry.guided.*
 import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
@@ -157,11 +158,30 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                             progress = { mp.progress.toFloat() },
                             modifier = Modifier.fillMaxWidth().height(8.dp),
                         )
-                    is GuidedAttemptMachine.Phase.Tidal ->
+                    is GuidedAttemptMachine.Phase.Tidal -> {
+                        LinearProgressIndicator(
+                            progress = { mp.cycles.toFloat() / GuidedTuning.TIDAL_CYCLES },
+                            modifier = Modifier.fillMaxWidth().height(16.dp),
+                        )
                         Text("Atemzug ${mp.cycles + 1} von ${GuidedTuning.TIDAL_CYCLES}")
-                    is GuidedAttemptMachine.Phase.MaxInhale ->
-                        CircularProgressIndicator(modifier = Modifier.size(96.dp))
+                    }
+                    is GuidedAttemptMachine.Phase.MaxInhale -> {
+                        // Bar fills live with the inhale depth.
+                        LinearProgressIndicator(
+                            progress = { mp.progress.toFloat() },
+                            modifier = Modifier.fillMaxWidth().height(16.dp),
+                        )
+                        Text("Einatmen, bis der Balken voll ist")
+                    }
                     is GuidedAttemptMachine.Phase.ForcedExhale -> {
+                        LinearProgressIndicator(
+                            progress = {
+                                (mp.sinceStartS / GuidedTuning.LIVE_MIN_EXHALE_S)
+                                    .coerceIn(0.0, 1.0).toFloat()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(16.dp),
+                        )
+                        Text("Pusten, bis der Balken voll ist — und weiter!")
                         Canvas(Modifier.fillMaxWidth().height(120.dp)) {
                             if (liveLine.size > 1) {
                                 val min = liveLine.min()
@@ -177,8 +197,16 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                         }
                         Text("${(mp.sinceStartS * 10).toInt() / 10.0} s")
                     }
-                    is GuidedAttemptMachine.Phase.Recovery ->
+                    is GuidedAttemptMachine.Phase.Recovery -> {
+                        LinearProgressIndicator(
+                            progress = {
+                                (1.0 - mp.remainingS / GuidedTuning.RECOVERY_S)
+                                    .coerceIn(0.0, 1.0).toFloat()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(8.dp),
+                        )
                         Text("Noch ${mp.remainingS.toInt() + 1} s")
+                    }
                     else -> Unit
                 }
             }
@@ -196,8 +224,16 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                     phase = conductor.phase
                 }) { Text("Weiter") }
             }
-            is GuidedSessionConductor.SessionPhase.Pause ->
+            is GuidedSessionConductor.SessionPhase.Pause -> {
+                LinearProgressIndicator(
+                    progress = {
+                        (1f - p.remainingS.toFloat() / SessionEvaluator.MIN_PAUSE_S).coerceIn(0f, 1f)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                )
+                Spacer(Modifier.height(12.dp))
                 Text("Pause — nächster Versuch in ${p.remainingS} s", style = MaterialTheme.typography.titleLarge)
+            }
             is GuidedSessionConductor.SessionPhase.Complete -> {
                 Text("Sitzung abgeschlossen", style = MaterialTheme.typography.titleLarge)
                 Text("${p.evaluation.acceptableCount} akzeptable Versuche" +

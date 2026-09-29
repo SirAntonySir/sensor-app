@@ -34,6 +34,7 @@ object GuidedPromptsDe {
     const val EXHALE_MORE = "Weiter pusten! Weiter!"
     const val RECOVERY = "Sie können normal weiteratmen."            // §3 P6, verbatim
     const val PAUSE = "Kurze Pause — gleich geht es weiter."
+    const val RETRY_INHALE = "Da kam nichts an — noch einmal: tief einatmen und dann fest pusten!"
     const val UNANALYZABLE = "Der Versuch konnte nicht ausgewertet werden. Bitte wiederholen."
     const val STOP_LIMIT = "Maximal acht Versuche pro Sitzung erreicht — bitte für heute beenden."
     const val STOP_USER = "Sitzung abgebrochen."
@@ -63,6 +64,8 @@ object GuidedTuning {
     // Sustained overpressure above GESTURE_FRACTION for this long during a calm
     // phase reroutes into ForcedExhale (early blow != abort; field 2026-09-29).
     const val EARLY_EXHALE_HOLD_S = 1.5
+    // Timeouts repeat the step this many times before the attempt aborts.
+    const val STEP_RETRY_MAX = 2
     const val ENCOURAGE_INTERVAL_S = 1.5      // §3 P5: Ansporn alle 1,5 s
     const val EXHALE_MAX_S = 12.0             // hard cap; plateau is the normal end
     // Earliest the live plateau may end the blow. 6 s per §3 ("≥6 s oder

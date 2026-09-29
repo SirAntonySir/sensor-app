@@ -24,7 +24,7 @@ class GuidedAttemptMachine(
         data class Ready(val progress: Double) : Phase
         data class Zeroing(val progress: Double) : Phase
         data class Tidal(val cycles: Int) : Phase
-        data object MaxInhale : Phase
+        data class MaxInhale(val progress: Double) : Phase
         data class ForcedExhale(val sinceStartS: Double) : Phase
         data class Recovery(val remainingS: Double) : Phase
         data object Done : Phase
@@ -42,6 +42,9 @@ class GuidedAttemptMachine(
     private var blowOnsetNs = -1L
     private var blowPeakHpa = 0.0
     private var readyAnnounced = false
+    // Timeouts repeat the step (with a retry announcement) before giving up
+    // (field request 2026-09-29: idiotensicher, no silent aborts).
+    private var stepRetries = 0
 
     var phase: Phase = Phase.Ready(0.0)
         private set
@@ -56,7 +59,7 @@ class GuidedAttemptMachine(
             is Phase.Ready -> GuidedPromptsDe.READY
             is Phase.Zeroing -> GuidedPromptsDe.ZEROING
             is Phase.Tidal -> GuidedPromptsDe.TIDAL
-            Phase.MaxInhale -> GuidedPromptsDe.MAX_INHALE
+            is Phase.MaxInhale -> GuidedPromptsDe.MAX_INHALE
             is Phase.ForcedExhale -> GuidedPromptsDe.EXHALE
             is Phase.Recovery -> GuidedPromptsDe.RECOVERY
             Phase.Done, Phase.Aborted -> ""
@@ -101,7 +104,7 @@ class GuidedAttemptMachine(
             is Phase.Ready -> stepReady(s, events)
             is Phase.Zeroing -> stepZeroing(s, events)
             is Phase.Tidal -> stepTidal(s, events)
-            Phase.MaxInhale -> stepMaxInhale(s, events)
+            is Phase.MaxInhale -> stepMaxInhale(s, events)
             is Phase.ForcedExhale -> stepForcedExhale(s, events)
             is Phase.Recovery -> stepRecovery(s, events)
             Phase.Done, Phase.Aborted -> Unit
@@ -170,7 +173,7 @@ class GuidedAttemptMachine(
             inhaleEnteredNs = s.timestampNs
             inhaleMin = Double.MAX_VALUE
             inhaleMinNs = -1L
-            phase = Phase.MaxInhale
+            phase = Phase.MaxInhale(0.0)
             events += PromptEvent.Say(GuidedPromptsDe.MAX_INHALE)
         } else {
             phase = Phase.Tidal(cycles)
@@ -180,12 +183,16 @@ class GuidedAttemptMachine(
     private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
         if (earlyBlow(s, events)) return
         if ((s.timestampNs - inhaleEnteredNs) / 1e9 > GuidedTuning.INHALE_WAIT_TIMEOUT_S) {
-            abort(); return
+            retryInhaleOrAbort(s, events); return
         }
         if (s.pressureHpa < inhaleMin - GuidedTuning.INHALE_TOL_FRACTION * refPeak) {
             inhaleMin = s.pressureHpa
             inhaleMinNs = s.timestampNs
         }
+        // Live bar: current inhale depth relative to the required drop.
+        val requiredDrop = GuidedTuning.INHALE_DROP_FRACTION * refPeak
+        val depthProgress = ((zeroBaseline - s.pressureHpa) / requiredDrop).coerceIn(0.0, 1.0)
+        phase = Phase.MaxInhale(depthProgress)
         val deepEnough = inhaleMin < zeroBaseline - GuidedTuning.INHALE_DROP_FRACTION * refPeak
         val plateau = inhaleMinNs > 0 &&
             (s.timestampNs - inhaleMinNs) / 1e9 >= GuidedTuning.INHALE_PLATEAU_S
@@ -211,7 +218,9 @@ class GuidedAttemptMachine(
             if (over > GuidedTuning.EXHALE_START_FRACTION * refPeak) {
                 exhaleStartNs = s.timestampNs
             } else if ((s.timestampNs - exhaleEnteredNs) / 1e9 > GuidedTuning.EXHALE_WAIT_TIMEOUT_S) {
-                abort()  // Review Focus 2: never trap the user waiting for a blow
+                // No blow arrived: repeat the inhale step instead of aborting
+                // (the inhale is long gone after 8 s anyway).
+                retryInhaleOrAbort(s, events)
                 return
             }
         }
@@ -266,6 +275,22 @@ class GuidedAttemptMachine(
             phase = Phase.Done
         } else {
             phase = Phase.Recovery(remaining)
+        }
+    }
+
+    /** Repeat the inhale step (max STEP_RETRY_MAX times), then give up. */
+    private fun retryInhaleOrAbort(s: SpiroSample, events: MutableList<PromptEvent>) {
+        if (stepRetries < GuidedTuning.STEP_RETRY_MAX) {
+            stepRetries++
+            inhaleEnteredNs = s.timestampNs
+            inhaleMin = Double.MAX_VALUE
+            inhaleMinNs = -1L
+            exhaleStartNs = null
+            exhaleEndNs = null
+            phase = Phase.MaxInhale(0.0)
+            events += PromptEvent.Say(GuidedPromptsDe.RETRY_INHALE)
+        } else {
+            abort()
         }
     }
 

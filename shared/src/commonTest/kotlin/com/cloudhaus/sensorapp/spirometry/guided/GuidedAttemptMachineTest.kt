@@ -49,7 +49,7 @@ class GuidedAttemptMachineTest {
             GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
                 .tidal(3, 30.0).quiet(0.5).build(),
         )
-        assertEquals(GuidedAttemptMachine.Phase.MaxInhale, m.phase)
+        assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)
         assertTrue(events.contains(PromptEvent.Say(GuidedPromptsDe.MAX_INHALE)))
     }
 
@@ -79,9 +79,19 @@ class GuidedAttemptMachineTest {
     }
 
     @Test
-    fun exhaleNeverStartedTimesOutToAborted() {
+    fun exhaleTimeoutRetriesInhaleThenAborts() {
+        // Field request 2026-09-29: repeat the step before giving up.
         val m = machine()
-        feed(m, toInhale().inhale(60.0).quiet(9.0).build())
+        val t1 = toInhale().inhale(60.0).quiet(9.0).build()
+        val events1 = feed(m, t1)
+        // First timeout: back to MaxInhale with a retry announcement, not Aborted.
+        assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)
+        assertTrue(events1.any { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.RETRY_INHALE })
+        // Second timeout (MaxInhale wait): still retrying.
+        feed(m, GuidedTraceBuilder(t0S = t1.last().timestampNs / 1e9 + 0.025).quiet(16.0).build())
+        assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)
+        // Third timeout: retries exhausted -> Aborted.
+        feed(m, GuidedTraceBuilder(t0S = t1.last().timestampNs / 1e9 + 16.0 + 0.05).quiet(16.0).build())
         assertEquals(GuidedAttemptMachine.Phase.Aborted, m.phase)
         assertNotNull(m.result)  // partial samples still available for persistence
     }
@@ -138,17 +148,37 @@ class GuidedAttemptMachineTest {
     }
 
     @Test
-    fun maxInhaleTimesOutToAbortedAfter15s() {
-        // Finding 2: machine must not stall in MaxInhale if the patient never inhales deeply.
+    fun maxInhaleTimeoutsRetryTwiceThenAbort() {
+        // Finding 2 + field request: never stall, but repeat the step before aborting.
         val m = machine()
         val preamble = toInhale().build()
         feed(m, preamble)
-        assertEquals(GuidedAttemptMachine.Phase.MaxInhale, m.phase)
-        // Feed 16 s of quiet — no deep inhale, so the 15 s timeout fires.
-        val lastNs = preamble.last().timestampNs
-        feed(m, GuidedTraceBuilder(t0S = lastNs / 1e9 + 0.025).quiet(16.0).build())
+        assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)
+        var t = preamble.last().timestampNs / 1e9 + 0.025
+        // Two timeouts = two retries, still in MaxInhale.
+        repeat(2) {
+            val ev = feed(m, GuidedTraceBuilder(t0S = t).quiet(16.0).build())
+            assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase, "retry ${'$'}it should stay in MaxInhale")
+            assertTrue(ev.any { e -> e is PromptEvent.Say && e.textDe == GuidedPromptsDe.RETRY_INHALE })
+            t += 16.0 + 0.025
+        }
+        // Third timeout: give up.
+        feed(m, GuidedTraceBuilder(t0S = t).quiet(16.0).build())
         assertEquals(GuidedAttemptMachine.Phase.Aborted, m.phase)
         assertNotNull(m.result)
+    }
+
+    @Test
+    fun maxInhaleProgressTracksInhaleDepth() {
+        // The bar fills as the user inhales (live depth / required depth).
+        val m = machine()
+        val preamble = toInhale().build()
+        feed(m, preamble)
+        // Inhale to half the required depth (required = 0.10 * 400 = 40 hPa).
+        feed(m, GuidedTraceBuilder(t0S = preamble.last().timestampNs / 1e9 + 0.025)
+            .inhale(20.0, fallS = 0.5, holdS = 0.1).build())
+        val p = assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)
+        assertTrue(p.progress in 0.35..0.65, "half-depth inhale should half-fill the bar, got ${'$'}{p.progress}")
     }
 
     @Test
@@ -212,7 +242,7 @@ class GuidedAttemptMachineTest {
             "exit before the 3 s instruction grace must not happen")
         // After the grace elapses the pending condition releases the phase.
         feed(m, GuidedTraceBuilder(t0S = t0 + 2.4 + 0.025).tidal(1, 30.0, periodS = 0.8).quiet(0.5).build())
-        assertEquals(GuidedAttemptMachine.Phase.MaxInhale, m.phase)
+        assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)
     }
 
     @Test

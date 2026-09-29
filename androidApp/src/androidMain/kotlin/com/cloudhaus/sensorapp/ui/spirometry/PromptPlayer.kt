@@ -6,6 +6,7 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import com.cloudhaus.sensorapp.spirometry.guided.HapticKind
 import com.cloudhaus.sensorapp.spirometry.guided.PromptEvent
@@ -14,12 +15,17 @@ import java.util.Locale
 
 /** Renders machine prompt events. Native German TTS per spec §4; never blocks the flow. */
 class PromptPlayer(context: Context) {
-    private var ttsReady = false
+    @Volatile private var ttsReady = false
     private val tts = TextToSpeech(context.applicationContext) { status ->
         if (status == TextToSpeech.SUCCESS) ttsReady = true
     }.also { it.language = Locale.GERMAN }
     private val tone = ToneGenerator(AudioManager.STREAM_MUSIC, VOLUME)
-    private val vibrator = context.getSystemService(Vibrator::class.java)
+    private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= 31) {
+        context.getSystemService(VibratorManager::class.java).defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Vibrator::class.java)
+    }
 
     fun play(events: List<PromptEvent>) {
         events.forEach { e ->
@@ -36,7 +42,7 @@ class PromptPlayer(context: Context) {
                     }
                     is PromptEvent.Haptic -> when (e.kind) {
                         HapticKind.Confirm ->
-                            vibrator?.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
+                            vibrator.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
                     }
                 }
             }

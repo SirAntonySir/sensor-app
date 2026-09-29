@@ -16,6 +16,9 @@ data class AttemptMeta(
     val calibrationLPerHpa: Double? = null,
     val baselinePressureHpa: Double? = null,  // doubles as ambient pressure (spec §2 Umgebung)
     val temperatureC: Double? = null,          // not measurable on-device yet; spec §10 open point
+    val guided: Boolean = false,               // recorded via the Phase 2 guided flow
+    val exhaleStartNs: Long? = null,           // live-detected manoeuvre window (analysis hint only)
+    val exhaleEndNs: Long? = null,
 )
 
 @Serializable

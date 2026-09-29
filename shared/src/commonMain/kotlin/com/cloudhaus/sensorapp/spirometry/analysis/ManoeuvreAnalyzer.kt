@@ -68,17 +68,21 @@ object ManoeuvreAnalyzer {
         val timeZero = series.timeS[pefIdx] - series.volumeL[pefIdx] / pef
         val bev = volumeAt(series, timeZero).coerceAtLeast(0.0)
 
-        // End of forced exhale: last index where flow has been sustained below threshold for
-        // END_SUSTAIN_S. The loop keeps updating endIdx as long as the criterion stays met,
-        // so endIdx tracks the trailing edge of the exhale rather than its onset.
-        // When a window is provided, the search is bounded to `hi` instead of `n - 1`.
+        // End of forced exhale. WITH a window hint (guided capture) the live
+        // activity end IS the manoeuvre end: on a real, leaky box the pressure
+        // decays while air still flows, so the model-flow criterion below ends
+        // the manoeuvre far too early (field 2026-09-29: FET 2.3 s inside an
+        // 8.9 s window). WITHOUT a hint, fall back to the sustained-low-flow
+        // trailing edge (Phase 1 semantics for unbounded lab recordings).
         var endIdx = hi
-        var belowSince = -1.0
-        for (i in pefIdx..hi) {
-            if (series.flowLs[i] < END_FLOW_LS) {
-                if (belowSince < 0) belowSince = series.timeS[i]
-                if (series.timeS[i] - belowSince >= END_SUSTAIN_S) endIdx = i
-            } else belowSince = -1.0
+        if (exhaleWindowS == null) {
+            var belowSince = -1.0
+            for (i in pefIdx..hi) {
+                if (series.flowLs[i] < END_FLOW_LS) {
+                    if (belowSince < 0) belowSince = series.timeS[i]
+                    if (series.timeS[i] - belowSince >= END_SUSTAIN_S) endIdx = i
+                } else belowSince = -1.0
+            }
         }
 
         var fvc = 0.0

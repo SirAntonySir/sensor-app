@@ -68,11 +68,11 @@ object GuidedTuning {
     const val STEP_RETRY_MAX = 2
     const val ENCOURAGE_INTERVAL_S = 1.5      // §3 P5: Ansporn alle 1,5 s
     const val EXHALE_MAX_S = 12.0             // hard cap; plateau is the normal end
-    // Earliest the live plateau may end the blow. 6 s per §3 ("≥6 s oder
-    // Plateau") — §5 acceptance needs FET ≥6 s, and on a leaky box the
-    // pressure flattens mid-blow, so any earlier pressure-based end guarantees
-    // rejection (field 2026-09-29, 18:11 session).
-    const val LIVE_MIN_EXHALE_S = 6.0
+    // Earliest the live plateau may end the blow. §5 acceptance needs FET
+    // ≥6 s and the offline timeZero sits ~0.1 s after the live start marker,
+    // so the window carries a margin (field 2026-09-29: a 6.0 s window
+    // yielded FET 5.89 — rejected by a technicality).
+    const val LIVE_MIN_EXHALE_S = 6.5
     // Trailing-1s pressure gain below this share of the attempt's peak = live
     // plateau. 0.006 makes the live cut coincide with the offline 25 ml
     // plateau criterion on the synthetic full-blow profile (2.5/400), while

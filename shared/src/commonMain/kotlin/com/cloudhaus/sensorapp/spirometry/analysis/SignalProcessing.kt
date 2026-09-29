@@ -6,7 +6,10 @@ import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
 // ~11 hPa peak overpressure for a full blow (Pixel 7a, 2026-09-29) — the
 // rigid-10L assumption behind 0.01 was ~40x off. Still an interim value:
 // the real k comes from the Phase 4 calibration mode (spec §8).
-const val SPIRO_ANALYSIS_VERSION = 2
+// v3: with an exhale-window hint the window end is the manoeuvre end (leaky
+// boxes break the model-flow end criterion), and the lip-leak check is
+// suspended for windowed analyses pending the E3 leak model.
+const val SPIRO_ANALYSIS_VERSION = 3
 const val DEFAULT_K_L_PER_HPA = 0.4
 
 class FlowVolumeSeries(val timeS: DoubleArray, val volumeL: DoubleArray, val flowLs: DoubleArray)

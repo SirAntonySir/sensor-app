@@ -69,6 +69,21 @@ class QualityCheckerTest {
     }
 
     @Test
+    fun leakCheckSuspendedForWindowedGuidedAnalyses() {
+        // Same collapsing trace: with skipLeakCheck (guided capture on a leaky
+        // box, v3 interim) the Leak flag must not fire.
+        val samples = SyntheticManoeuvre.pressureTrace { te, v ->
+            when {
+                te < 1.5 -> v
+                te < 2.0 -> SyntheticManoeuvre.volumeAt(1.5, 4.0, 8.0, 0.08) - 0.3 * (te - 1.5)
+                else -> SyntheticManoeuvre.volumeAt(1.5, 4.0, 8.0, 0.08) - 0.15
+            }
+        }
+        val (s, m) = analyzed(samples)
+        assertTrue(QualityIssue.Leak !in QualityChecker.check(s, m, skipLeakCheck = true).issues)
+    }
+
+    @Test
     fun weakBlowVsSessionBestIsLowEffortButStillAcceptable() {
         val (s, m) = analyzed(SyntheticManoeuvre.pressureTrace(pefLs = 4.0, fvcL = 3.8))
         val q = QualityChecker.check(s, m, sessionBestPefLs = 8.0)

@@ -26,13 +26,18 @@ object QualityChecker {
         series: FlowVolumeSeries,
         metrics: SpiroMetrics,
         sessionBestPefLs: Double? = null,
+        skipLeakCheck: Boolean = false,
     ): AttemptQuality {
         val issues = mutableListOf<QualityIssue>()
         val bevOk = metrics.bevL < BEV_FVC_FRACTION * metrics.fvcL || metrics.bevL < BEV_ABS_L
         if (!bevOk) issues += QualityIssue.HesitantStart
         if (metrics.fetS < MIN_FET_S && !metrics.plateauReached) issues += QualityIssue.TooShort
         if (coughInFirstSecond(series, metrics.timeZeroS)) issues += QualityIssue.Cough
-        if (leakDetected(series, metrics)) issues += QualityIssue.Leak
+        // skipLeakCheck: on a leaky BOX the pressure decays while air still
+        // flows — indistinguishable from a lip leak in this model, and the
+        // §5 advice ("Mundstück fester umschließen") misleads. Guided
+        // analyses suspend the check until the E3 leak model exists.
+        if (!skipLeakCheck && leakDetected(series, metrics)) issues += QualityIssue.Leak
         if (sessionBestPefLs != null && metrics.pefLs < LOW_EFFORT_PEF_FRACTION * sessionBestPefLs) {
             issues += QualityIssue.LowEffort
         }

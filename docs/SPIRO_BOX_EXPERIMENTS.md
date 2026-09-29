@@ -122,6 +122,12 @@ index end-to-end.
   reroutes into the forced exhale instead of aborting (field sessions 18:22 and
   18:36 proved the collision). The inhale-depth number is still wanted to sanity
   check `INHALE_DROP_FRACTION`.
+- **E3 leak model (now blocking guided quality):** the box loses pressure while
+  air still flows, which (a) broke the model-flow manoeuvre-end detection and
+  (b) tripped the lip-leak check. Interim fix v3: with an exhale-window hint the
+  window end IS the manoeuvre end, and the leak check is suspended for guided
+  analyses. E3's half-life number is needed to build a real leak model that can
+  tell a box leak from a mouthpiece leak and re-enable the check.
 - **FVC zero-point rebase:** guided manoeuvres start from a below-baseline
   inhale, but the analyzer measures volume from the zeroing baseline — guided
   FVC is systematically low by the inhaled-from-box fraction and inhale-depth

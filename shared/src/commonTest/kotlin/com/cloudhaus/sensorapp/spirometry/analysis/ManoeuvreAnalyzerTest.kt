@@ -39,6 +39,18 @@ class ManoeuvreAnalyzerTest {
     }
 
     @Test
+    fun windowHintMakesWindowEndTheManoeuvreEnd() {
+        // v3: with a hint, the live activity end IS the manoeuvre end — the
+        // model-flow criterion ends far too early on leaky-box decay
+        // (field 2026-09-29: FET 2.3 s inside an 8.9 s window).
+        val samples = SyntheticManoeuvre.pressureTrace(totalS = 12.0)
+        val series = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
+        val m = assertNotNull(ManoeuvreAnalyzer.analyze(series, exhaleWindowS = 0.5..8.0))
+        // endIdx = window end -> FET spans to 8.0 s minus timeZero (~1.0 s).
+        assertEquals(7.0, m.fetS, 0.15)
+    }
+
+    @Test
     fun windowHintBoundsFetOnNoisyLongRecording() {
         // Late post-blow drift starting at te>13.0 s (well after the 9.0 s window end, before the 20 s
         // recording end). The natural blow decays below END_FLOW_LS at te≈2.74 s; the quiet run then extends

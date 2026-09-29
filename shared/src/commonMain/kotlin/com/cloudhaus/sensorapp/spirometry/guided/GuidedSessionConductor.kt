@@ -112,7 +112,7 @@ class GuidedSessionConductor(
             val window = ((r.exhaleStartNs - t0) / 1e9 - GuidedTuning.EXHALE_WINDOW_LEAD_S)
                 .coerceAtLeast(0.0)..((r.exhaleEndNs - t0) / 1e9)
             ManoeuvreAnalyzer.analyze(series, window)?.let { m ->
-                m to QualityChecker.check(series, m, sessionBestPef())
+                m to QualityChecker.check(series, m, sessionBestPef(), skipLeakCheck = true)
             }
         }.getOrNull()
         outcomes += AttemptOutcome(index, analyzed?.first, analyzed?.second)

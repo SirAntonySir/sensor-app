@@ -150,8 +150,46 @@ class GuidedSessionConductor(
         return SessionEvaluator.evaluate(analyzable)
     }
 
-    // Implemented in Task 10:
-    fun confirmFeedback() {}
-    fun abortAttempt() {}
-    private fun stepPause(s: SpiroSample): List<PromptEvent> = emptyList()
+    fun confirmFeedback() {
+        if (phase !is SessionPhase.Feedback) return
+        val eval = evaluate()
+        phase = when {
+            eval.complete -> SessionPhase.Complete(eval, outcomes.toList())
+            outcomes.size >= SessionEvaluator.MAX_ATTEMPTS ->
+                SessionPhase.Stopped(GuidedPromptsDe.STOP_LIMIT, outcomes.toList())
+            else -> {
+                pauseStartNs = -1L
+                pauseAnnounced = false
+                pauseAbortGesture = StartGestureDetector(
+                    GuidedTuning.GESTURE_FRACTION *
+                        (referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA),
+                )
+                SessionPhase.Pause(SessionEvaluator.MIN_PAUSE_S)
+            }
+        }
+    }
+
+    /** External interruption (call, onStop): persist what we have, land in Feedback. */
+    fun abortAttempt() {
+        val m = machine ?: return
+        if (phase !is SessionPhase.InAttempt) return
+        phase = finishAttempt(m.result ?: m.snapshotResult())
+        machine = null
+    }
+
+    private fun stepPause(s: SpiroSample): List<PromptEvent> {
+        val events = mutableListOf<PromptEvent>()
+        if (pauseStartNs < 0) pauseStartNs = s.timestampNs
+        if (!pauseAnnounced) {
+            pauseAnnounced = true
+            events += PromptEvent.Say(GuidedPromptsDe.PAUSE)
+        }
+        if (pauseAbortGesture?.onSample(s.timestampNs, s.pressureHpa) == true) {
+            phase = SessionPhase.Stopped(GuidedPromptsDe.STOP_USER, outcomes.toList())
+            return events
+        }
+        val remaining = SessionEvaluator.MIN_PAUSE_S - ((s.timestampNs - pauseStartNs) / 1e9).toInt()
+        if (remaining <= 0) startAttempt() else phase = SessionPhase.Pause(remaining)
+        return events
+    }
 }

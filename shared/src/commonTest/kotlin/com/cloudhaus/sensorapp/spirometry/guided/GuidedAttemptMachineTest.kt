@@ -110,7 +110,7 @@ class GuidedAttemptMachineTest {
     fun continuousPolicyEncouragesWithSpeechEvery1500ms() {
         val m = machine(PromptPolicy.ContinuousCoaching)
         val events = feed(m, toInhale().inhale(60.0).forcedExhale().quiet(6.0).build())
-        val says = events.count { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) }
+        val says = events.count { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE_MORE }
         assertTrue(says >= 2, "expected repeated Weiter! prompts, got $says")
     }
 
@@ -125,15 +125,15 @@ class GuidedAttemptMachineTest {
         // Phase must be ForcedExhale (machine entered it at end of inhale plateau).
         assertIs<GuidedAttemptMachine.Phase.ForcedExhale>(m.phase)
         // At least one EXHALE repeat fired during the wait (beyond the phase-entry one).
-        val exhaleRepeats = preBlowEvents.count { it == PromptEvent.Say(GuidedPromptsDe.EXHALE) }
+        val exhaleRepeats = preBlowEvents.count { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE }
         assertTrue(exhaleRepeats >= 2, "expected ≥2 EXHALE prompts (entry + ≥1 repeat), got $exhaleRepeats")
         // No EXHALE_MORE before the blow.
-        assertTrue(preBlowEvents.none { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) },
+        assertTrue(preBlowEvents.none { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE_MORE },
             "EXHALE_MORE must not appear before the blow starts")
         // Now blow — EXHALE_MORE should appear after exhaleStartNs is set.
         val postBlowEvents = feed(m, GuidedTraceBuilder(t0S = preBlow.last().timestampNs / 1e9 + 0.025)
             .forcedExhale().quiet(6.0).build())
-        val exhaleMoreCount = postBlowEvents.count { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) }
+        val exhaleMoreCount = postBlowEvents.count { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE_MORE }
         assertTrue(exhaleMoreCount >= 1, "expected EXHALE_MORE after blow, got $exhaleMoreCount")
     }
 
@@ -164,7 +164,7 @@ class GuidedAttemptMachineTest {
     fun pausesOnlyPolicyEncouragesWithTonesNotSpeech() {
         val m = machine(PromptPolicy.PausesOnly)
         val events = feed(m, toInhale().inhale(60.0).forcedExhale().quiet(6.0).build())
-        assertTrue(events.none { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) })
+        assertTrue(events.none { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE_MORE })
         assertTrue(events.count { it == PromptEvent.Tone(ToneKind.Encourage) } >= 2)
         // Phase announcements are policy-independent (design §2).
         assertTrue(events.contains(PromptEvent.Say(GuidedPromptsDe.EXHALE)))

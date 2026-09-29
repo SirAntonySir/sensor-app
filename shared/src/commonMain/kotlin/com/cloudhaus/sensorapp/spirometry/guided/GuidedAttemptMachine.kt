@@ -202,8 +202,10 @@ class GuidedAttemptMachine(
             lastEncourageNs = s.timestampNs
             events += when (policy) {
                 PromptPolicy.ContinuousCoaching ->
-                    if (exhaleStartNs == null) PromptEvent.Say(GuidedPromptsDe.EXHALE)
-                    else PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE)
+                    // interrupt = false: repeats must not cut off a running announcement
+                    // (QUEUE_FLUSH self-stuttering, field session 2026-09-29).
+                    if (exhaleStartNs == null) PromptEvent.Say(GuidedPromptsDe.EXHALE, interrupt = false)
+                    else PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE, interrupt = false)
                 PromptPolicy.PausesOnly -> PromptEvent.Tone(ToneKind.Encourage)
             }
         }

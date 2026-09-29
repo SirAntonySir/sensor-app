@@ -6,22 +6,32 @@ enum class HapticKind { Confirm }
 
 /** Emitted by the machine as data; platforms render (TTS / ToneGenerator / Vibrator). */
 sealed interface PromptEvent {
-    data class Say(val textDe: String) : PromptEvent
+    /**
+     * [interrupt] = false marks a repeat/encouragement that must NOT cut off
+     * a currently spoken announcement — the player drops it while speaking.
+     * Phase announcements keep the default and interrupt whatever runs.
+     */
+    data class Say(val textDe: String, val interrupt: Boolean = true) : PromptEvent
     data class Tone(val kind: ToneKind) : PromptEvent
     data class Haptic(val kind: HapticKind) : PromptEvent
 }
 
-/** All user-facing German strings of the guided flow. §3 announcements verbatim. */
+/**
+ * All user-facing German strings of the guided flow. The instruction texts
+ * were field-revised on 2026-09-29 (first real box session): the terse §3
+ * announcements confused the user mid-manoeuvre. They deliberately supersede
+ * the spec's verbatim wording — the spec text is to be updated to match.
+ */
 object GuidedPromptsDe {
     const val PREPARATION =
         "Aufrecht hinsetzen, das Mundstück fest mit den Lippen umschließen, Box schließen. " +
             "Beim forcierten Manöver kann Schwindel auftreten."
-    const val READY = "Zum Starten anhaltend in das Mundstück ausatmen."
+    const val READY = "Gleichmäßig in das Mundstück atmen, bis der Balken voll ist — das startet die Messung."
     const val ZEROING = "Ruhig bleiben — Nullabgleich läuft."
-    const val TIDAL = "Atmen Sie ruhig und normal weiter."          // §3 P3, verbatim
-    const val MAX_INHALE = "Jetzt so tief einatmen wie möglich."     // §3 P4, verbatim
-    const val EXHALE = "Ausstoßen! Weiter! Weiter!"                  // §3 P5, verbatim
-    const val EXHALE_MORE = "Weiter! Weiter!"                        // §3 P5 repeat, verbatim
+    const val TIDAL = "Einfach ruhig und normal durch das Mundstück weiteratmen."
+    const val MAX_INHALE = "Jetzt durch das Mundstück so tief einatmen, wie du kannst — ganz voll machen!"
+    const val EXHALE = "Jetzt so fest und schnell wie möglich in das Mundstück pusten — und weiterpusten, bis keine Luft mehr kommt!"
+    const val EXHALE_MORE = "Weiter pusten! Weiter!"
     const val RECOVERY = "Sie können normal weiteratmen."            // §3 P6, verbatim
     const val PAUSE = "Kurze Pause — gleich geht es weiter."
     const val UNANALYZABLE = "Der Versuch konnte nicht ausgewertet werden. Bitte wiederholen."

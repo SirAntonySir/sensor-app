@@ -38,8 +38,15 @@ class PromptPlayer(context: Context) {
             runCatching {
                 when (e) {
                     is PromptEvent.Say ->
-                        if (ttsReady) tts.speak(e.textDe, TextToSpeech.QUEUE_FLUSH, null, e.textDe.hashCode().toString())
-                        else tone.startTone(ToneGenerator.TONE_PROP_BEEP, SHORT_MS)
+                        if (ttsReady) {
+                            // Repeats (interrupt = false) never cut off a running
+                            // announcement; they are simply dropped while speaking.
+                            if (e.interrupt || !tts.isSpeaking) {
+                                tts.speak(e.textDe, TextToSpeech.QUEUE_FLUSH, null, e.textDe.hashCode().toString())
+                            }
+                        } else {
+                            tone.startTone(ToneGenerator.TONE_PROP_BEEP, SHORT_MS)
+                        }
                     is PromptEvent.Tone -> when (e.kind) {
                         ToneKind.Countdown, ToneKind.Confirm, ToneKind.Encourage ->
                             tone.startTone(ToneGenerator.TONE_PROP_BEEP, SHORT_MS)

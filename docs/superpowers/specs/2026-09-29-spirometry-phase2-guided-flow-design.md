@@ -85,8 +85,13 @@ The machine emits **prompt events as data**; platforms render them.
   the flow never blocks on audio.
 - **Every announcement is also on-screen text** (§4: usable without sound):
   `GuidedState` carries the current instruction string; TTS is additive.
-- Strings live in one shared object (`GuidedPromptsDe`) with the §3/§5 German
-  texts verbatim.
+- Strings live in one shared object (`GuidedPromptsDe`). *Field revision
+  2026-09-29:* after the first real box session the terse §3-verbatim
+  announcements proved confusing mid-manoeuvre; the instruction texts were
+  rewritten to explicit mouthpiece-referencing coaching (user decision) and
+  supersede the §3 wording (§5 feedback strings stay verbatim). Repeat/
+  encouragement prompts are marked non-interrupting so they never cut off a
+  running announcement.
 
 ## 3. Session conduct & persistence
 

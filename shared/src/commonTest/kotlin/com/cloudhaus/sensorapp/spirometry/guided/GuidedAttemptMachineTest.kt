@@ -113,4 +113,24 @@ class GuidedAttemptMachineTest {
         val says = events.count { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) }
         assertTrue(says >= 2, "expected repeated Weiter! prompts, got $says")
     }
+
+    @Test
+    fun abortGestureDuringTidalAborts() {
+        val m = machine()
+        feed(m, GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
+            .tidal(1, 30.0).overpressure(2.5, 150.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Aborted, m.phase)
+        assertNotNull(m.result)
+    }
+
+    @Test
+    fun pausesOnlyPolicyEncouragesWithTonesNotSpeech() {
+        val m = machine(PromptPolicy.PausesOnly)
+        val events = feed(m, toInhale().inhale(60.0).forcedExhale().quiet(6.0).build())
+        assertTrue(events.none { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) })
+        assertTrue(events.count { it == PromptEvent.Tone(ToneKind.Encourage) } >= 2)
+        // Phase announcements are policy-independent (design §2).
+        assertTrue(events.contains(PromptEvent.Say(GuidedPromptsDe.EXHALE)))
+        assertTrue(events.contains(PromptEvent.Say(GuidedPromptsDe.RECOVERY)))
+    }
 }

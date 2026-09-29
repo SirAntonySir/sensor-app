@@ -117,10 +117,11 @@ index end-to-end.
 
 - **E1 addition — achievable inhale drop:** during a guided attempt, note how far
   below baseline the P4 max-inhale actually pulls (hPa). The machine requires
-  10 % of the reference peak (`INHALE_DROP_FRACTION`); if real inhales fall short,
-  P4 never arms and a real blow can trigger the abort gesture instead. The fix
-  decision (treat sustained P4 overpressure as exhale onset vs. tune the
-  threshold) waits on this number.
+  10 % of the reference peak (`INHALE_DROP_FRACTION`). *Update 2026-09-29:* the
+  abort-collision half of this item is RESOLVED — a sustained blow in P3/P4 now
+  reroutes into the forced exhale instead of aborting (field sessions 18:22 and
+  18:36 proved the collision). The inhale-depth number is still wanted to sanity
+  check `INHALE_DROP_FRACTION`.
 - **FVC zero-point rebase:** guided manoeuvres start from a below-baseline
   inhale, but the analyzer measures volume from the zeroing baseline — guided
   FVC is systematically low by the inhaled-from-box fraction and inhale-depth

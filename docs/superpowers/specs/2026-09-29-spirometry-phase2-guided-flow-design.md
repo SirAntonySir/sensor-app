@@ -58,10 +58,13 @@ exclusively from the offline analyzer on stored data. The §7 layer rule
 (capture computes nothing, analysis never runs live) is preserved — the
 machine's live logic drives UI transitions, not results.
 
-**Abort without opening the box (§4):** the same sustained-overpressure
-gesture, recognized only in the calm phases (P3, P4, P6, P7), cancels the
-current attempt. During P5 it is meaningless (the user is already blowing).
-Hardware back also always works.
+**Abort without opening the box (§4)** — *field-revised 2026-09-29:* the
+original design read a sustained blow in the calm phases as an abort gesture;
+real sessions showed users blow early out of eagerness, and the "abort"
+silently ate genuine attempts. A sustained strong blow during P3/P4 now
+reroutes INTO the forced exhale (start marked at blow onset, §7-clean); the
+blow-abort gesture remains only in the inter-attempt pauses, and in-attempt
+abort is the hardware back button / leaving the screen.
 
 **Tuning constants** (gesture threshold %, hold duration, quiet tolerance,
 cycle count, plateau windows) are named constants in one place; E1 results and

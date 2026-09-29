@@ -90,7 +90,7 @@ class GuidedAttemptMachineTest {
     fun boxOpenedMidExhaleEndsAttemptCleanly() {
         val m = machine()
         // Blow 2 s, then pressure steps to ambient (box opened).
-        feed(m, toInhale().inhale(60.0).forcedExhale(durationS = 2.0).quiet(3.0).quiet(6.0).build())
+        feed(m, toInhale().inhale(60.0).forcedExhale(durationS = 2.0).quiet(3.0).quiet(9.0).build())
         assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
         assertNotNull(m.result?.exhaleEndNs)
     }
@@ -152,12 +152,35 @@ class GuidedAttemptMachineTest {
     }
 
     @Test
-    fun abortGestureDuringTidalAborts() {
+    fun earlyBlowDuringTidalStartsForcedExhale() {
+        // Field 2026-09-29 (sessions 18:22/18:36): users blow early during the
+        // calm phases; that is an eager manoeuvre, not an abort wish.
         val m = machine()
         feed(m, GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
             .tidal(1, 30.0).overpressure(2.5, 150.0).build())
-        assertEquals(GuidedAttemptMachine.Phase.Aborted, m.phase)
-        assertNotNull(m.result)
+        assertIs<GuidedAttemptMachine.Phase.ForcedExhale>(m.phase)
+        val start = assertNotNull(m.exhaleStartNsOrNull, "early blow must mark the exhale start")
+        // The start marker must sit near the blow ONSET, not at gesture completion ~1.5 s later.
+        val blowOnsetNs = ((0.5 + 2.5 + 3.0 + 4.0) * 1e9).toLong() // segments before the blow
+        assertTrue(start - blowOnsetNs < 500_000_000L,
+            "exhale start ${((start - blowOnsetNs) / 1e6)} ms after blow onset — too late")
+    }
+
+    @Test
+    fun earlyBlowDuringMaxInhaleStartsForcedExhale() {
+        val m = machine()
+        feed(m, toInhale().overpressure(2.5, 150.0).build())
+        assertIs<GuidedAttemptMachine.Phase.ForcedExhale>(m.phase)
+        assertNotNull(m.exhaleStartNsOrNull)
+    }
+
+    @Test
+    fun readyPhaseIsAnnouncedByVoice() {
+        // Field 2026-09-29: users waited 8-13 s in Ready because the start
+        // instruction was screen-only inside the closed box.
+        val m = machine()
+        val events = feed(m, GuidedTraceBuilder().quiet(0.2).build())
+        assertEquals(1, events.count { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.READY })
     }
 
     @Test
@@ -212,8 +235,8 @@ class GuidedAttemptMachineTest {
         // ...then the REAL recorded blow, spliced onto the timeline.
         val real = RealBoxTraces.attempt0Exhale(prefix.last().timestampNs + 25_000_000L)
         feed(m, real)
-        // Finish the recovery window with quiet at baseline.
-        feed(m, GuidedTraceBuilder(baselineHpa = base, t0S = real.last().timestampNs / 1e9 + 0.025).quiet(4.0).build())
+        // Finish the exhale window (6 s minimum) and recovery with quiet at baseline.
+        feed(m, GuidedTraceBuilder(baselineHpa = base, t0S = real.last().timestampNs / 1e9 + 0.025).quiet(6.5).build())
         assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
         val r = assertNotNull(m.result)
         val windowS = (assertNotNull(r.exhaleEndNs) - assertNotNull(r.exhaleStartNs)) / 1e9

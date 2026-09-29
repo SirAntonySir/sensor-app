@@ -34,12 +34,22 @@ class GuidedAttemptMachine(
     private val refPeak = referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA
     private val capture = SpiroCaptureBuffer()
     private val startGesture = StartGestureDetector(GuidedTuning.GESTURE_FRACTION * refPeak)
-    private val abortGesture = StartGestureDetector(GuidedTuning.GESTURE_FRACTION * refPeak)
+
+    // Early-blow tracker: a sustained strong blow during the calm phases is an
+    // eager manoeuvre, not an abort wish (field 2026-09-29 — the former abort
+    // gesture silently ate real attempts). Abort now lives in the pauses and
+    // the hardware back button only.
+    private var blowOnsetNs = -1L
+    private var blowPeakHpa = 0.0
+    private var readyAnnounced = false
 
     var phase: Phase = Phase.Ready(0.0)
         private set
     var result: AttemptResult? = null
         private set
+
+    /** Read-only view of the live-detected exhale onset (null before the blow). */
+    val exhaleStartNsOrNull: Long? get() = exhaleStartNs
 
     val instructionDe: String
         get() = when (phase) {
@@ -100,6 +110,10 @@ class GuidedAttemptMachine(
     }
 
     private fun stepReady(s: SpiroSample, events: MutableList<PromptEvent>) {
+        if (!readyAnnounced) {
+            readyAnnounced = true
+            events += PromptEvent.Say(GuidedPromptsDe.READY)
+        }
         if (startGesture.onSample(s.timestampNs, s.pressureHpa)) {
             phase = Phase.Zeroing(0.0)
             zeroStartNs = s.timestampNs
@@ -142,7 +156,7 @@ class GuidedAttemptMachine(
     }
 
     private fun stepTidal(s: SpiroSample, events: MutableList<PromptEvent>) {
-        if (abortGesture.onSample(s.timestampNs, s.pressureHpa)) { abort(); return }
+        if (earlyBlow(s, events)) return
         val d = s.pressureHpa - zeroBaseline
         val thr = GuidedTuning.TIDAL_FRACTION * refPeak
         if (d > thr) tidalSide = 1
@@ -164,7 +178,7 @@ class GuidedAttemptMachine(
     }
 
     private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
-        if (abortGesture.onSample(s.timestampNs, s.pressureHpa)) { abort(); return }
+        if (earlyBlow(s, events)) return
         if ((s.timestampNs - inhaleEnteredNs) / 1e9 > GuidedTuning.INHALE_WAIT_TIMEOUT_S) {
             abort(); return
         }
@@ -253,6 +267,37 @@ class GuidedAttemptMachine(
         } else {
             phase = Phase.Recovery(remaining)
         }
+    }
+
+    /**
+     * Sustained strong overpressure in a calm phase = the user already blows.
+     * Reroute into ForcedExhale with the exhale start at the BLOW ONSET so the
+     * peak flow is inside the analysis window. Bypasses the instruction grace
+     * (data beats pacing).
+     */
+    private fun earlyBlow(s: SpiroSample, events: MutableList<PromptEvent>): Boolean {
+        val over = s.pressureHpa - zeroBaseline
+        if (over > GuidedTuning.GESTURE_FRACTION * refPeak) {
+            if (blowOnsetNs < 0) blowOnsetNs = s.timestampNs
+            if (over > blowPeakHpa) blowPeakHpa = over
+            if ((s.timestampNs - blowOnsetNs) / 1e9 >= GuidedTuning.EARLY_EXHALE_HOLD_S) {
+                exhaleEnteredNs = blowOnsetNs
+                exhaleStartNs = blowOnsetNs
+                exhaleEndNs = null
+                lastEncourageNs = s.timestampNs
+                peakOverpressure = blowPeakHpa
+                plateauWindow.clear()
+                phase = Phase.ForcedExhale((s.timestampNs - blowOnsetNs) / 1e9)
+                events += PromptEvent.Say(GuidedPromptsDe.EXHALE)
+                blowOnsetNs = -1L
+                blowPeakHpa = 0.0
+                return true
+            }
+        } else {
+            blowOnsetNs = -1L
+            blowPeakHpa = 0.0
+        }
+        return false
     }
 
     private fun abort() {

@@ -60,9 +60,16 @@ object GuidedTuning {
     // the signal condition is already met (field feedback 2026-09-29: fast
     // transitions cut off the running instruction). Data capture is unaffected.
     const val INSTRUCTION_GRACE_S = 3.0
+    // Sustained overpressure above GESTURE_FRACTION for this long during a calm
+    // phase reroutes into ForcedExhale (early blow != abort; field 2026-09-29).
+    const val EARLY_EXHALE_HOLD_S = 1.5
     const val ENCOURAGE_INTERVAL_S = 1.5      // §3 P5: Ansporn alle 1,5 s
     const val EXHALE_MAX_S = 12.0             // hard cap; plateau is the normal end
-    const val LIVE_MIN_EXHALE_S = 3.0         // earliest the live plateau may end the blow
+    // Earliest the live plateau may end the blow. 6 s per §3 ("≥6 s oder
+    // Plateau") — §5 acceptance needs FET ≥6 s, and on a leaky box the
+    // pressure flattens mid-blow, so any earlier pressure-based end guarantees
+    // rejection (field 2026-09-29, 18:11 session).
+    const val LIVE_MIN_EXHALE_S = 6.0
     // Trailing-1s pressure gain below this share of the attempt's peak = live
     // plateau. 0.006 makes the live cut coincide with the offline 25 ml
     // plateau criterion on the synthetic full-blow profile (2.5/400), while

@@ -9,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -156,6 +155,8 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                         )
                     is GuidedAttemptMachine.Phase.Tidal ->
                         Text("Atemzug ${mp.cycles + 1} von ${GuidedTuning.TIDAL_CYCLES}")
+                    is GuidedAttemptMachine.Phase.MaxInhale ->
+                        CircularProgressIndicator(modifier = Modifier.size(96.dp))
                     is GuidedAttemptMachine.Phase.ForcedExhale -> {
                         Canvas(Modifier.fillMaxWidth().height(120.dp)) {
                             if (liveLine.size > 1) {

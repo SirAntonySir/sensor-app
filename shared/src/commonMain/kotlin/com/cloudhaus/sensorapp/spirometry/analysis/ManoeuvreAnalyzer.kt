@@ -45,11 +45,22 @@ object ManoeuvreAnalyzer {
         return series.volumeL[i - 1] + f * (series.volumeL[i] - series.volumeL[i - 1])
     }
 
-    fun analyze(series: FlowVolumeSeries): SpiroMetrics? {
+    fun analyze(
+        series: FlowVolumeSeries,
+        exhaleWindowS: ClosedFloatingPointRange<Double>? = null,
+    ): SpiroMetrics? {
         val n = series.timeS.size
         if (n < 10) return null
-        var pefIdx = 0
-        for (i in 0 until n) if (series.flowLs[i] > series.flowLs[pefIdx]) pefIdx = i
+        val lo = exhaleWindowS?.let { w ->
+            series.timeS.indices.firstOrNull { series.timeS[it] >= w.start }
+        } ?: 0
+        val hi = exhaleWindowS?.let { w ->
+            series.timeS.indices.lastOrNull { series.timeS[it] <= w.endInclusive }
+        } ?: (n - 1)
+        if (hi - lo < 10) return null
+
+        var pefIdx = lo
+        for (i in lo..hi) if (series.flowLs[i] > series.flowLs[pefIdx]) pefIdx = i
         val pef = series.flowLs[pefIdx]
         if (pef < MIN_PEF_LS) return null
 
@@ -60,9 +71,10 @@ object ManoeuvreAnalyzer {
         // End of forced exhale: last index where flow has been sustained below threshold for
         // END_SUSTAIN_S. The loop keeps updating endIdx as long as the criterion stays met,
         // so endIdx tracks the trailing edge of the exhale rather than its onset.
-        var endIdx = n - 1
+        // When a window is provided, the search is bounded to `hi` instead of `n - 1`.
+        var endIdx = hi
         var belowSince = -1.0
-        for (i in pefIdx until n) {
+        for (i in pefIdx..hi) {
             if (series.flowLs[i] < END_FLOW_LS) {
                 if (belowSince < 0) belowSince = series.timeS[i]
                 if (series.timeS[i] - belowSince >= END_SUSTAIN_S) endIdx = i

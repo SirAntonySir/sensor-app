@@ -37,4 +37,21 @@ class ManoeuvreAnalyzerTest {
         assertTrue(!m.plateauReached)
         assertTrue(m.fetS < 6.0)
     }
+
+    @Test
+    fun windowHintBoundsFetOnNoisyLongRecording() {
+        // Drift starting at te>2.0 s (before the natural flow decays below END_FLOW_LS at te≈2.7s)
+        // keeps total flow above END_FLOW_LS throughout — the unbounded trailing-edge search reaches
+        // end-of-recording and FET runs long. The window hint must cap it to < 9 s.
+        val samples = SyntheticManoeuvre.pressureTrace(
+            totalS = 20.0,
+            mutate = { te, v -> if (te > 2.0) v + (te - 2.0) * 0.05 else v },
+        )
+        val series = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
+        val unbounded = assertNotNull(ManoeuvreAnalyzer.analyze(series))
+        val bounded = assertNotNull(ManoeuvreAnalyzer.analyze(series, exhaleWindowS = 0.5..9.0))
+        assertTrue(unbounded.fetS > 12.0, "drift should inflate unbounded FET, got ${unbounded.fetS}")
+        assertTrue(bounded.fetS < 9.0, "window must bound FET, got ${bounded.fetS}")
+        assertEquals(unbounded.pefLs, bounded.pefLs, 0.01)
+    }
 }

@@ -157,10 +157,84 @@ class GuidedAttemptMachine(
         }
     }
 
-    // Completed in Task 5:
-    private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {}
-    private fun stepForcedExhale(s: SpiroSample, events: MutableList<PromptEvent>) {}
-    private fun stepRecovery(s: SpiroSample, events: MutableList<PromptEvent>) {}
+    private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
+        if (abortGesture.onSample(s.timestampNs, s.pressureHpa)) { abort(); return }
+        if (s.pressureHpa < inhaleMin - GuidedTuning.INHALE_TOL_FRACTION * refPeak) {
+            inhaleMin = s.pressureHpa
+            inhaleMinNs = s.timestampNs
+        }
+        val deepEnough = inhaleMin < zeroBaseline - GuidedTuning.INHALE_DROP_FRACTION * refPeak
+        val plateau = inhaleMinNs > 0 &&
+            (s.timestampNs - inhaleMinNs) / 1e9 >= GuidedTuning.INHALE_PLATEAU_S
+        if (deepEnough && plateau) {
+            exhaleEnteredNs = s.timestampNs
+            exhaleStartNs = null
+            exhaleEndNs = null
+            lastEncourageNs = s.timestampNs
+            peakOverpressure = 0.0
+            plateauWindow.clear()
+            phase = Phase.ForcedExhale(0.0)
+            events += PromptEvent.Say(GuidedPromptsDe.EXHALE)
+        }
+    }
+
+    private fun stepForcedExhale(s: SpiroSample, events: MutableList<PromptEvent>) {
+        val over = s.pressureHpa - zeroBaseline
+        if (over > peakOverpressure) peakOverpressure = over
+
+        if (exhaleStartNs == null) {
+            if (over > GuidedTuning.EXHALE_START_FRACTION * refPeak) {
+                exhaleStartNs = s.timestampNs
+            } else if ((s.timestampNs - exhaleEnteredNs) / 1e9 > GuidedTuning.EXHALE_WAIT_TIMEOUT_S) {
+                abort()  // Review Focus 2: never trap the user waiting for a blow
+                return
+            }
+        }
+
+        // §3 P5: Ansporn alle 1,5 s — policy decides speech vs tone (design §2).
+        if ((s.timestampNs - lastEncourageNs) / 1e9 >= GuidedTuning.ENCOURAGE_INTERVAL_S) {
+            lastEncourageNs = s.timestampNs
+            events += when (policy) {
+                PromptPolicy.ContinuousCoaching -> PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE)
+                PromptPolicy.PausesOnly -> PromptEvent.Tone(ToneKind.Encourage)
+            }
+        }
+
+        val start = exhaleStartNs ?: return
+        val sinceStartS = (s.timestampNs - start) / 1e9
+        phase = Phase.ForcedExhale(sinceStartS)
+
+        // Live plateau (transition-only, spec §7 layering): overpressure gain
+        // across the trailing second below the 25 ml equivalent.
+        plateauWindow.addLast(s)
+        var oneSecondAgo: SpiroSample? = null
+        while (plateauWindow.isNotEmpty() &&
+            (s.timestampNs - plateauWindow.first().timestampNs) / 1e9 > 1.0
+        ) {
+            oneSecondAgo = plateauWindow.removeFirst()
+        }
+        val liveGainHpa = oneSecondAgo?.let { s.pressureHpa - it.pressureHpa }
+        val livePlateauHpa =
+            com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzer.PLATEAU_VOLUME_L /
+                com.cloudhaus.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+        val plateauReached = sinceStartS >= 1.0 && liveGainHpa != null && liveGainHpa < livePlateauHpa
+        if (plateauReached || sinceStartS >= GuidedTuning.EXHALE_MAX_S) {
+            exhaleEndNs = s.timestampNs
+            recoveryEnteredNs = s.timestampNs
+            phase = Phase.Recovery(GuidedTuning.RECOVERY_S)
+            events += PromptEvent.Say(GuidedPromptsDe.RECOVERY)
+        }
+    }
+
+    private fun stepRecovery(s: SpiroSample, events: MutableList<PromptEvent>) {
+        val remaining = GuidedTuning.RECOVERY_S - (s.timestampNs - recoveryEnteredNs) / 1e9
+        if (remaining <= 0.0) {
+            result = snapshotResult()
+            phase = Phase.Done
+        } else {
+            phase = Phase.Recovery(remaining)
+        }
+    }
 
     private fun abort() {
         result = snapshotResult()

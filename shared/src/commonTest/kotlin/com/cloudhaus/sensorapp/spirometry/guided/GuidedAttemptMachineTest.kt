@@ -4,6 +4,7 @@ import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class GuidedAttemptMachineTest {
@@ -58,5 +59,58 @@ class GuidedAttemptMachineTest {
         assertEquals(GuidedPromptsDe.READY, m.instructionDe)
         feed(m, GuidedTraceBuilder().quiet(0.5).overpressure(2.3, 120.0).build())
         assertEquals(GuidedPromptsDe.ZEROING, m.instructionDe)
+    }
+
+    // Reaches MaxInhale, then continues per-test.
+    private fun toInhale() = GuidedTraceBuilder()
+        .quiet(0.5).overpressure(2.5, 120.0).quiet(3.0).tidal(3, 30.0).quiet(0.3)
+
+    @Test
+    fun fullHappyPathEndsInDoneWithExhaleWindow() {
+        val m = machine()
+        feed(m, toInhale().inhale(60.0).forcedExhale().quiet(6.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
+        val r = assertNotNull(m.result)
+        assertNotNull(r.exhaleStartNs)
+        assertNotNull(r.exhaleEndNs)
+        assertTrue(r.exhaleEndNs!! > r.exhaleStartNs!!)
+        assertTrue(r.peakOverpressureHpa > 300.0, "peak ~400 hPa, got ${r.peakOverpressureHpa}")
+        assertTrue(r.samples.size > 500)
+    }
+
+    @Test
+    fun exhaleNeverStartedTimesOutToAborted() {
+        val m = machine()
+        feed(m, toInhale().inhale(60.0).quiet(9.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Aborted, m.phase)
+        assertNotNull(m.result)  // partial samples still available for persistence
+    }
+
+    @Test
+    fun boxOpenedMidExhaleEndsAttemptCleanly() {
+        val m = machine()
+        // Blow 2 s, then pressure steps to ambient (box opened).
+        feed(m, toInhale().inhale(60.0).forcedExhale(durationS = 2.0).quiet(3.0).quiet(6.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
+        assertNotNull(m.result?.exhaleEndNs)
+    }
+
+    @Test
+    fun timestampGapDoesNotCrashOrCorrupt() {
+        val m = machine()
+        val part1 = toInhale().build()
+        feed(m, part1)
+        // 3 s gap, then continue normally.
+        val t0 = part1.last().timestampNs / 1e9 + 3.0
+        feed(m, GuidedTraceBuilder(t0S = t0).inhale(60.0).forcedExhale().quiet(6.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
+    }
+
+    @Test
+    fun continuousPolicyEncouragesWithSpeechEvery1500ms() {
+        val m = machine(PromptPolicy.ContinuousCoaching)
+        val events = feed(m, toInhale().inhale(60.0).forcedExhale().quiet(6.0).build())
+        val says = events.count { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) }
+        assertTrue(says >= 2, "expected repeated Weiter! prompts, got $says")
     }
 }

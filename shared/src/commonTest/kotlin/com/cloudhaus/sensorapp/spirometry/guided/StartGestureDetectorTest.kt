@@ -44,4 +44,13 @@ class StartGestureDetectorTest {
         d.reset()
         assertEquals(0.0, d.progress, 1e-9)
     }
+
+    @Test
+    fun neverCompletesWhenPressureJustBelowThresholdAgainstStableBaseline() {
+        val d = StartGestureDetector(thresholdHpa = 100.0)
+        // Establish stable baseline at 1000 hPa for 1.0 second
+        val trace = GuidedTraceBuilder().quiet(1.0).overpressure(3.0, 99.0).build()
+        assertFalse(feed(d, trace))
+        assertEquals(0.0, d.progress, 1e-9)
+    }
 }

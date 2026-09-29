@@ -1,0 +1,169 @@
+package com.cloudhaus.sensorapp.spirometry.guided
+
+import com.cloudhaus.sensorapp.spirometry.capture.SpiroCaptureBuffer
+import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+
+data class AttemptResult(
+    val samples: List<SpiroSample>,
+    val zeroBaselineHpa: Double,
+    val exhaleStartNs: Long?,
+    val exhaleEndNs: Long?,
+    val peakOverpressureHpa: Double,
+)
+
+/**
+ * One guided manoeuvre, spec §3 P1–P6, driven purely by samples. All timing
+ * derives from SpiroSample.timestampNs. onSample returns the prompt events
+ * the platform should render for this step.
+ */
+class GuidedAttemptMachine(
+    private val policy: PromptPolicy,
+    referencePeakHpa: Double? = null,
+) {
+    sealed interface Phase {
+        data class Ready(val progress: Double) : Phase
+        data class Zeroing(val progress: Double) : Phase
+        data class Tidal(val cycles: Int) : Phase
+        data object MaxInhale : Phase
+        data class ForcedExhale(val sinceStartS: Double) : Phase
+        data class Recovery(val remainingS: Double) : Phase
+        data object Done : Phase
+        data object Aborted : Phase
+    }
+
+    private val refPeak = referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA
+    private val capture = SpiroCaptureBuffer()
+    private val startGesture = StartGestureDetector(GuidedTuning.GESTURE_FRACTION * refPeak)
+    private val abortGesture = StartGestureDetector(GuidedTuning.GESTURE_FRACTION * refPeak)
+
+    var phase: Phase = Phase.Ready(0.0)
+        private set
+    var result: AttemptResult? = null
+        private set
+
+    val instructionDe: String
+        get() = when (phase) {
+            is Phase.Ready -> GuidedPromptsDe.READY
+            is Phase.Zeroing -> GuidedPromptsDe.ZEROING
+            is Phase.Tidal -> GuidedPromptsDe.TIDAL
+            Phase.MaxInhale -> GuidedPromptsDe.MAX_INHALE
+            is Phase.ForcedExhale -> GuidedPromptsDe.EXHALE
+            is Phase.Recovery -> GuidedPromptsDe.RECOVERY
+            Phase.Done, Phase.Aborted -> ""
+        }
+
+    // Zeroing
+    private var zeroStartNs = -1L
+    private val zeroWindow = mutableListOf<Double>()
+    private var zeroBaseline = 0.0
+    private var lastCountdownSecond = 0
+
+    // Tidal
+    private var cycles = 0
+    private var tidalSide = 0
+
+    // MaxInhale / ForcedExhale / Recovery state — used from Task 5 on
+    private var inhaleMin = Double.MAX_VALUE
+    private var inhaleMinNs = -1L
+    private var exhaleEnteredNs = -1L
+    private var exhaleStartNs: Long? = null
+    private var exhaleEndNs: Long? = null
+    private var lastEncourageNs = -1L
+    private var peakOverpressure = 0.0
+    private val plateauWindow = ArrayDeque<SpiroSample>()
+    private var recoveryEnteredNs = -1L
+
+    fun snapshotResult(): AttemptResult = AttemptResult(
+        samples = capture.snapshot(),
+        zeroBaselineHpa = if (zeroWindow.isNotEmpty() || zeroBaseline != 0.0) zeroBaseline
+        else capture.snapshot().firstOrNull()?.pressureHpa ?: 0.0,
+        exhaleStartNs = exhaleStartNs,
+        exhaleEndNs = exhaleEndNs,
+        peakOverpressureHpa = peakOverpressure,
+    )
+
+    fun onSample(s: SpiroSample): List<PromptEvent> {
+        capture.add(s)
+        val events = mutableListOf<PromptEvent>()
+        when (val p = phase) {
+            is Phase.Ready -> stepReady(s, events)
+            is Phase.Zeroing -> stepZeroing(s, events)
+            is Phase.Tidal -> stepTidal(s, events)
+            Phase.MaxInhale -> stepMaxInhale(s, events)
+            is Phase.ForcedExhale -> stepForcedExhale(s, events)
+            is Phase.Recovery -> stepRecovery(s, events)
+            Phase.Done, Phase.Aborted -> Unit
+        }
+        return events
+    }
+
+    private fun stepReady(s: SpiroSample, events: MutableList<PromptEvent>) {
+        if (startGesture.onSample(s.timestampNs, s.pressureHpa)) {
+            phase = Phase.Zeroing(0.0)
+            zeroStartNs = s.timestampNs
+            zeroWindow.clear()
+            lastCountdownSecond = 0
+            events += PromptEvent.Tone(ToneKind.Confirm)
+            events += PromptEvent.Haptic(HapticKind.Confirm)
+        } else {
+            phase = Phase.Ready(startGesture.progress)
+        }
+    }
+
+    private fun stepZeroing(s: SpiroSample, events: MutableList<PromptEvent>) {
+        val quietTolerance = GuidedTuning.ZERO_TOLERANCE_FRACTION * refPeak
+        if (zeroWindow.isNotEmpty() &&
+            kotlin.math.abs(s.pressureHpa - zeroWindow.average()) > quietTolerance
+        ) {
+            zeroWindow.clear()
+            zeroStartNs = s.timestampNs
+            lastCountdownSecond = 0
+        }
+        zeroWindow += s.pressureHpa
+        val elapsedS = (s.timestampNs - zeroStartNs) / 1e9
+        val second = elapsedS.toInt()
+        if (second > lastCountdownSecond) {
+            lastCountdownSecond = second
+            events += PromptEvent.Tone(ToneKind.Countdown)
+        }
+        if (elapsedS >= GuidedTuning.ZEROING_S) {
+            zeroBaseline = zeroWindow.average()
+            cycles = 0
+            tidalSide = 0
+            phase = Phase.Tidal(0)
+            events += PromptEvent.Tone(ToneKind.Start)
+            events += PromptEvent.Say(GuidedPromptsDe.TIDAL)
+        } else {
+            phase = Phase.Zeroing(elapsedS / GuidedTuning.ZEROING_S)
+        }
+    }
+
+    private fun stepTidal(s: SpiroSample, events: MutableList<PromptEvent>) {
+        if (abortGesture.onSample(s.timestampNs, s.pressureHpa)) { abort(); return }
+        val d = s.pressureHpa - zeroBaseline
+        val thr = GuidedTuning.TIDAL_FRACTION * refPeak
+        if (d > thr) tidalSide = 1
+        if (d < -thr && tidalSide == 1) {
+            cycles++
+            tidalSide = -1
+        }
+        if (cycles >= GuidedTuning.TIDAL_CYCLES) {
+            inhaleMin = Double.MAX_VALUE
+            inhaleMinNs = -1L
+            phase = Phase.MaxInhale
+            events += PromptEvent.Say(GuidedPromptsDe.MAX_INHALE)
+        } else {
+            phase = Phase.Tidal(cycles)
+        }
+    }
+
+    // Completed in Task 5:
+    private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {}
+    private fun stepForcedExhale(s: SpiroSample, events: MutableList<PromptEvent>) {}
+    private fun stepRecovery(s: SpiroSample, events: MutableList<PromptEvent>) {}
+
+    private fun abort() {
+        result = snapshotResult()
+        phase = Phase.Aborted
+    }
+}

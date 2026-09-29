@@ -82,6 +82,8 @@ awk -F, 'NR>1 {n++; s+=$2; ss+=$2*$2} END {m=s/n; printf "n=%d stddev=%.5f hPa\n
 
 Decision: _(continuous prompts / prompts only in pauses)_ — feeds the Phase 2 plan.
 
+The `PromptPolicy` default lives in `AndroidAppSettings` (`ContinuousCoaching`); flip it there when this experiment decides.
+
 ---
 
 ## E3 — Box leak time constant (optional, informs quality thresholds)

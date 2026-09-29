@@ -27,7 +27,7 @@ object GuidedPromptsDe {
         "Aufrecht hinsetzen, das Mundstück fest mit den Lippen umschließen, Box schließen. " +
             "Beim forcierten Manöver kann Schwindel auftreten."
     const val READY = "Gleichmäßig in das Mundstück atmen, bis der Balken voll ist — das startet die Messung."
-    const val ZEROING = "Ruhig bleiben — Nullabgleich läuft."
+    const val ZEROING = "Kurz die Luft anhalten — zwei Sekunden Nullabgleich."
     const val TIDAL = "Einfach ruhig und normal durch das Mundstück weiteratmen."
     const val MAX_INHALE = "Jetzt durch das Mundstück so tief einatmen, wie du kannst — ganz voll machen!"
     const val EXHALE = "Jetzt so fest und schnell wie möglich in das Mundstück pusten — und weiterpusten, bis keine Luft mehr kommt!"

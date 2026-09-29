@@ -1,6 +1,7 @@
 package com.cloudhaus.sensorapp.settings
 
 import android.content.Context
+import com.cloudhaus.sensorapp.spirometry.guided.PromptPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,30 @@ class AndroidAppSettings(context: Context) {
         _forceMockSensor.value = value
     }
 
+    private val _promptPolicy = MutableStateFlow(
+        runCatching { PromptPolicy.valueOf(prefs.getString(KEY_PROMPT_POLICY, null) ?: "") }
+            .getOrDefault(PromptPolicy.ContinuousCoaching),
+    )
+    val promptPolicy: StateFlow<PromptPolicy> = _promptPolicy.asStateFlow()
+
+    fun setPromptPolicy(value: PromptPolicy) {
+        prefs.edit().putString(KEY_PROMPT_POLICY, value.name).apply()
+        _promptPolicy.value = value
+    }
+
+    private val _spiroReferencePeakHpa = MutableStateFlow(
+        prefs.getFloat(KEY_SPIRO_REF_PEAK, -1f).takeIf { it > 0f }?.toDouble(),
+    )
+    val spiroReferencePeakHpa: StateFlow<Double?> = _spiroReferencePeakHpa.asStateFlow()
+
+    fun setSpiroReferencePeakHpa(value: Double) {
+        prefs.edit().putFloat(KEY_SPIRO_REF_PEAK, value.toFloat()).apply()
+        _spiroReferencePeakHpa.value = value
+    }
+
     private companion object {
         const val KEY_FORCE_MOCK = "force_mock_sensor"
+        const val KEY_PROMPT_POLICY = "spiro_prompt_policy"
+        const val KEY_SPIRO_REF_PEAK = "spiro_reference_peak_hpa"
     }
 }

@@ -115,6 +115,43 @@ class GuidedAttemptMachineTest {
     }
 
     @Test
+    fun preBowWaitEmitsExhaleRepeatNotExhaleMore() {
+        // §3 P5: during the pre-blow wait the machine must repeat the start prompt
+        // ("Ausstoßen! Weiter! Weiter!"), not the continuation ("Weiter! Weiter!").
+        val m = machine(PromptPolicy.ContinuousCoaching)
+        // Feed up through the inhale + 3.5 s wait (exhaleStartNs still null).
+        val preBlow = toInhale().inhale(60.0).quiet(3.5).build()
+        val preBlowEvents = feed(m, preBlow)
+        // Phase must be ForcedExhale (machine entered it at end of inhale plateau).
+        assertIs<GuidedAttemptMachine.Phase.ForcedExhale>(m.phase)
+        // At least one EXHALE repeat fired during the wait (beyond the phase-entry one).
+        val exhaleRepeats = preBlowEvents.count { it == PromptEvent.Say(GuidedPromptsDe.EXHALE) }
+        assertTrue(exhaleRepeats >= 2, "expected ≥2 EXHALE prompts (entry + ≥1 repeat), got $exhaleRepeats")
+        // No EXHALE_MORE before the blow.
+        assertTrue(preBlowEvents.none { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) },
+            "EXHALE_MORE must not appear before the blow starts")
+        // Now blow — EXHALE_MORE should appear after exhaleStartNs is set.
+        val postBlowEvents = feed(m, GuidedTraceBuilder(t0S = preBlow.last().timestampNs / 1e9 + 0.025)
+            .forcedExhale().quiet(6.0).build())
+        val exhaleMoreCount = postBlowEvents.count { it == PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE) }
+        assertTrue(exhaleMoreCount >= 1, "expected EXHALE_MORE after blow, got $exhaleMoreCount")
+    }
+
+    @Test
+    fun maxInhaleTimesOutToAbortedAfter15s() {
+        // Finding 2: machine must not stall in MaxInhale if the patient never inhales deeply.
+        val m = machine()
+        val preamble = toInhale().build()
+        feed(m, preamble)
+        assertEquals(GuidedAttemptMachine.Phase.MaxInhale, m.phase)
+        // Feed 16 s of quiet — no deep inhale, so the 15 s timeout fires.
+        val lastNs = preamble.last().timestampNs
+        feed(m, GuidedTraceBuilder(t0S = lastNs / 1e9 + 0.025).quiet(16.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Aborted, m.phase)
+        assertNotNull(m.result)
+    }
+
+    @Test
     fun abortGestureDuringTidalAborts() {
         val m = machine()
         feed(m, GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)

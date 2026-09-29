@@ -63,6 +63,7 @@ class GuidedAttemptMachine(
     private var tidalSide = 0
 
     // MaxInhale / ForcedExhale / Recovery state — used from Task 5 on
+    private var inhaleEnteredNs = -1L
     private var inhaleMin = Double.MAX_VALUE
     private var inhaleMinNs = -1L
     private var exhaleEnteredNs = -1L
@@ -148,6 +149,7 @@ class GuidedAttemptMachine(
             tidalSide = -1
         }
         if (cycles >= GuidedTuning.TIDAL_CYCLES) {
+            inhaleEnteredNs = s.timestampNs
             inhaleMin = Double.MAX_VALUE
             inhaleMinNs = -1L
             phase = Phase.MaxInhale
@@ -159,6 +161,9 @@ class GuidedAttemptMachine(
 
     private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
         if (abortGesture.onSample(s.timestampNs, s.pressureHpa)) { abort(); return }
+        if ((s.timestampNs - inhaleEnteredNs) / 1e9 > GuidedTuning.INHALE_WAIT_TIMEOUT_S) {
+            abort(); return
+        }
         if (s.pressureHpa < inhaleMin - GuidedTuning.INHALE_TOL_FRACTION * refPeak) {
             inhaleMin = s.pressureHpa
             inhaleMinNs = s.timestampNs
@@ -192,10 +197,13 @@ class GuidedAttemptMachine(
         }
 
         // §3 P5: Ansporn alle 1,5 s — policy decides speech vs tone (design §2).
+        // Before the blow starts, repeat the start prompt ("Ausstoßen!"); after, the continuation.
         if ((s.timestampNs - lastEncourageNs) / 1e9 >= GuidedTuning.ENCOURAGE_INTERVAL_S) {
             lastEncourageNs = s.timestampNs
             events += when (policy) {
-                PromptPolicy.ContinuousCoaching -> PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE)
+                PromptPolicy.ContinuousCoaching ->
+                    if (exhaleStartNs == null) PromptEvent.Say(GuidedPromptsDe.EXHALE)
+                    else PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE)
                 PromptPolicy.PausesOnly -> PromptEvent.Tone(ToneKind.Encourage)
             }
         }

@@ -45,6 +45,7 @@ object GuidedTuning {
     const val INHALE_PLATEAU_S = 0.4          // §3 P4: Plateau im Signal
     const val EXHALE_START_FRACTION = 0.10    // overpressure marking exhale onset
     const val EXHALE_WAIT_TIMEOUT_S = 8.0     // P5 without any exhale -> abort
+    const val INHALE_WAIT_TIMEOUT_S = 15.0   // generous — a deep inhale takes seconds; hitting this means genuinely stuck; mirrors EXHALE_WAIT_TIMEOUT_S so the user is never trapped in the box
     const val ENCOURAGE_INTERVAL_S = 1.5      // §3 P5: Ansporn alle 1,5 s
     const val EXHALE_MAX_S = 12.0             // hard cap; plateau is the normal end
     const val RECOVERY_S = 5.0                // §3 P6

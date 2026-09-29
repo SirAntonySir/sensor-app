@@ -18,12 +18,13 @@ import androidx.core.content.FileProvider
 import com.cloudhaus.sensorapp.BuildConfig
 import com.cloudhaus.sensorapp.sensor.SensorLogger
 import com.cloudhaus.sensorapp.settings.AndroidAppSettings
+import com.cloudhaus.sensorapp.spirometry.guided.PromptPolicy
 import org.koin.compose.koinInject
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit, onOpenSpiroLab: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit, onOpenSpiroLab: () -> Unit = {}, onOpenSpiroGuided: () -> Unit = {}) {
     val context = LocalContext.current
     val logger = koinInject<SensorLogger>()
     val settings = koinInject<AndroidAppSettings>()
@@ -131,6 +132,39 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit, onOpenSpir
                         )
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenSpiroGuided)
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Geführte Messung")
+                        Text(
+                            "Vollständig geführte Spirometrie-Sitzung",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Dauer-Ansporn (Sprache) beim Ausatmen")
+                    val policy by settings.promptPolicy.collectAsState()
+                    Switch(
+                        checked = policy == PromptPolicy.ContinuousCoaching,
+                        onCheckedChange = {
+                            settings.setPromptPolicy(
+                                if (it) PromptPolicy.ContinuousCoaching else PromptPolicy.PausesOnly,
+                            )
+                        },
+                    )
                 }
             }
         }

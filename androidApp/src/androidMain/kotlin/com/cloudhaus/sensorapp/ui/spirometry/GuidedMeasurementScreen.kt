@@ -1,0 +1,212 @@
+package com.cloudhaus.sensorapp.ui.spirometry
+
+import android.app.Activity
+import android.os.Build
+import android.view.WindowManager
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.cloudhaus.sensorapp.BuildConfig
+import com.cloudhaus.sensorapp.sensor.SensorSourceProvider
+import com.cloudhaus.sensorapp.settings.AndroidAppSettings
+import com.cloudhaus.sensorapp.spirometry.SpiroSessionService
+import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.cloudhaus.sensorapp.spirometry.guided.*
+import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+@Composable
+fun GuidedMeasurementScreen(onBack: () -> Unit) {
+    val provider = koinInject<SensorSourceProvider>()
+    val store = koinInject<SpirometrySessionStore>()
+    val settings = koinInject<AndroidAppSettings>()
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val scope = rememberCoroutineScope()
+    val forceMock = settings.forceMockSensor.value
+    val player = remember { PromptPlayer(context) }
+
+    val conductor = remember {
+        GuidedSessionConductor(
+            store = store,
+            policy = settings.promptPolicy.value,
+            nowEpochMs = { System.currentTimeMillis() },
+            sensorSource = if (forceMock || !provider.barometerAvailable) "mock" else "barometer",
+            deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+            appVersion = BuildConfig.VERSION_NAME ?: "dev",
+            referencePeakHpa = settings.spiroReferencePeakHpa.value,
+            onReferencePeak = { settings.setSpiroReferencePeakHpa(it) },
+        )
+    }
+    var phase by remember {
+        mutableStateOf<GuidedSessionConductor.SessionPhase>(GuidedSessionConductor.SessionPhase.Preparation)
+    }
+    var lastSampleAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var stalled by remember { mutableStateOf(false) }
+    // Rolling overpressure window for the minimal P5 live line (design §4).
+    val liveLine = remember { ArrayDeque<Float>() }
+
+    DisposableEffect(Unit) {
+        SpiroSessionService.start(context)
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        activity?.let {
+            WindowCompat.getInsetsController(it.window, it.window.decorView)
+                .hide(WindowInsetsCompat.Type.systemBars())
+        }
+        runCatching { activity?.startLockTask() }  // §4 screen pinning; user may decline
+        val source = provider.createForMeasurement(forceMock)
+        source.start()
+        val job = scope.launch {
+            source.pressureFlow.collect { r ->
+                lastSampleAtMs = System.currentTimeMillis()
+                stalled = false
+                val events = conductor.onSample(SpiroSample(r.timestampNs, r.pressure))
+                player.play(events)
+                val p = conductor.phase
+                if (p is GuidedSessionConductor.SessionPhase.InAttempt &&
+                    p.phase is GuidedAttemptMachine.Phase.ForcedExhale
+                ) {
+                    liveLine.addLast(r.pressure.toFloat())
+                    if (liveLine.size > 400) liveLine.removeFirst()
+                } else if (liveLine.isNotEmpty() && p !is GuidedSessionConductor.SessionPhase.InAttempt) {
+                    liveLine.clear()
+                }
+                phase = p
+            }
+        }
+        val stallJob = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(500)
+                stalled = System.currentTimeMillis() - lastSampleAtMs >
+                    (GuidedTuning.STALL_NOTICE_S * 1000).toLong()
+            }
+        }
+        onDispose {
+            job.cancel()
+            stallJob.cancel()
+            source.stop()
+            runCatching { activity?.stopLockTask() }
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.let {
+                WindowCompat.getInsetsController(it.window, it.window.decorView)
+                    .show(WindowInsetsCompat.Type.systemBars())
+            }
+            SpiroSessionService.stop(context)
+            player.release()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) conductor.abortAttempt()  // Review Focus 5
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (stalled) {
+            Text("Keine Sensordaten — Box und App prüfen.", color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(12.dp))
+        }
+        when (val p = phase) {
+            is GuidedSessionConductor.SessionPhase.Preparation -> {
+                Text(GuidedPromptsDe.PREPARATION, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = {
+                    conductor.confirmPreparation()
+                    phase = conductor.phase
+                }) { Text("Los geht's") }
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = onBack) { Text("Zurück") }
+            }
+            is GuidedSessionConductor.SessionPhase.InAttempt -> {
+                Text(p.instructionDe, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(24.dp))
+                when (val mp = p.phase) {
+                    is GuidedAttemptMachine.Phase.Ready ->
+                        LinearProgressIndicator(
+                            progress = { mp.progress.toFloat() },
+                            modifier = Modifier.fillMaxWidth().height(16.dp),
+                        )
+                    is GuidedAttemptMachine.Phase.Zeroing ->
+                        LinearProgressIndicator(
+                            progress = { mp.progress.toFloat() },
+                            modifier = Modifier.fillMaxWidth().height(8.dp),
+                        )
+                    is GuidedAttemptMachine.Phase.Tidal ->
+                        Text("Atemzug ${mp.cycles + 1} von ${GuidedTuning.TIDAL_CYCLES}")
+                    is GuidedAttemptMachine.Phase.ForcedExhale -> {
+                        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+                            if (liveLine.size > 1) {
+                                val min = liveLine.min()
+                                val max = (liveLine.max() - min).coerceAtLeast(1f)
+                                val path = Path()
+                                liveLine.forEachIndexed { i, v ->
+                                    val x = size.width * i / (liveLine.size - 1)
+                                    val y = size.height * (1f - (v - min) / max)
+                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, Color(0xFF1B5E86), style = Stroke(width = 4f))
+                            }
+                        }
+                        Text("${(mp.sinceStartS * 10).toInt() / 10.0} s")
+                    }
+                    is GuidedAttemptMachine.Phase.Recovery ->
+                        Text("Noch ${mp.remainingS.toInt() + 1} s")
+                    else -> Unit
+                }
+            }
+            is GuidedSessionConductor.SessionPhase.Feedback -> {
+                Text("Versuch ${p.attemptIndex + 1}", style = MaterialTheme.typography.titleMedium)
+                p.metrics?.let { m ->
+                    Text("FVC ${fmt2(m.fvcL)} L   FEV1 ${fmt2(m.fev1L)} L   FEV1/FVC ${fmt2(m.ratioPercent)} %")
+                    Text("PEF ${fmt2(m.pefLs)} L/s (orientierend)   FET ${fmt2(m.fetS)} s")
+                }
+                Text(if (p.quality?.acceptable == true) "Versuch akzeptabel" else "Versuch verworfen")
+                p.feedbackDe.forEach { Text("• $it") }
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = {
+                    conductor.confirmFeedback()
+                    phase = conductor.phase
+                }) { Text("Weiter") }
+            }
+            is GuidedSessionConductor.SessionPhase.Pause ->
+                Text("Pause — nächster Versuch in ${p.remainingS} s", style = MaterialTheme.typography.titleLarge)
+            is GuidedSessionConductor.SessionPhase.Complete -> {
+                Text("Sitzung abgeschlossen", style = MaterialTheme.typography.titleLarge)
+                Text("${p.evaluation.acceptableCount} akzeptable Versuche" +
+                    (p.evaluation.bestAttemptIndex?.let { ", bester: Versuch ${it + 1}" } ?: ""))
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = onBack) { Text("Fertig") }
+            }
+            is GuidedSessionConductor.SessionPhase.Stopped -> {
+                Text(p.messageDe, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = onBack) { Text("Fertig") }
+            }
+        }
+    }
+}
+
+private fun fmt2(v: Double) = ((v * 100).toLong() / 100.0).toString()

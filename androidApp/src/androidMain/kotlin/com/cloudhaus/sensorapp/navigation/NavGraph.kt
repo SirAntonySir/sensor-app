@@ -11,6 +11,7 @@ import com.cloudhaus.sensorapp.ui.dashboard.DashboardScreen
 import com.cloudhaus.sensorapp.ui.debug.SensorDebugScreen
 import com.cloudhaus.sensorapp.ui.exercise.ExerciseScreen
 import com.cloudhaus.sensorapp.ui.settings.SettingsScreen
+import com.cloudhaus.sensorapp.ui.spirometry.GuidedMeasurementScreen
 import com.cloudhaus.sensorapp.ui.spirometry.SpirometryLabScreen
 import com.cloudhaus.sensorapp.ui.unit.UnitDetailScreen
 import com.cloudhaus.sensorapp.viewmodel.SensorViewModel
@@ -34,6 +35,7 @@ fun SensorNavGraph(viewModel: SensorViewModel = viewModel()) {
                 onBack = { navController.popBackStack() },
                 onOpenSensorDebug = { navController.navigate("debug") },
                 onOpenSpiroLab = { navController.navigate("spiroLab") },
+                onOpenSpiroGuided = { navController.navigate("spiroGuided") },
             )
         }
         composable("debug") {
@@ -41,6 +43,9 @@ fun SensorNavGraph(viewModel: SensorViewModel = viewModel()) {
         }
         composable("spiroLab") {
             SpirometryLabScreen(onBack = { navController.popBackStack() })
+        }
+        composable("spiroGuided") {
+            GuidedMeasurementScreen(onBack = { navController.popBackStack() })
         }
         composable(
             "unit/{unitId}",

@@ -46,8 +46,8 @@ Spec-implied failure modes; each line's test is pinned to the owning task:
 ### Task 1: Guided models + German prompt strings
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedModels.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedPromptsDeTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedModels.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedPromptsDeTest.kt`
 
 **Interfaces:**
 - Produces (used by every later task):
@@ -70,7 +70,7 @@ object GuidedTuning { /* constants, see Step 3 */ }
 - [ ] **Step 1: Write the failing test** — the §3 announcements must be verbatim:
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,13 +89,13 @@ class GuidedPromptsDeTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedPromptsDeTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedPromptsDeTest`
 Expected: FAIL — package doesn't exist.
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
 enum class PromptPolicy { ContinuousCoaching, PausesOnly }
 enum class ToneKind { Countdown, Start, Confirm, Encourage }
@@ -152,7 +152,7 @@ object GuidedTuning {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedPromptsDeTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedPromptsDeTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -169,11 +169,11 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 2: GuidedTraceBuilder test utility
 
 **Files:**
-- Create: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedTraceBuilder.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedTraceBuilderTest.kt`
+- Create: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedTraceBuilder.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedTraceBuilderTest.kt`
 
 **Interfaces:**
-- Consumes: `SpiroSample`, `SyntheticManoeuvre` (Phase 1 test util, package `com.cloudhaus.sensorapp.spirometry.analysis`).
+- Consumes: `SpiroSample`, `SyntheticManoeuvre` (Phase 1 test util, package `com.bluewinglabs.sensorapp.spirometry.analysis`).
 - Produces: fluent builder for guided-session pressure traces at 40 Hz. Every machine/conductor test uses it.
 
 ```kotlin
@@ -190,7 +190,7 @@ class GuidedTraceBuilder(baselineHpa: Double = 1000.0, dtS: Double = 0.025, t0S:
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -222,16 +222,16 @@ class GuidedTraceBuilderTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedTraceBuilderTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedTraceBuilderTest`
 Expected: FAIL
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.cloudhaus.sensorapp.spirometry.analysis.SyntheticManoeuvre
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.analysis.SyntheticManoeuvre
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -278,7 +278,7 @@ class GuidedTraceBuilder(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedTraceBuilderTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedTraceBuilderTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -295,8 +295,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 3: StartGestureDetector
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/StartGestureDetector.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/StartGestureDetectorTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/StartGestureDetector.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/StartGestureDetectorTest.kt`
 
 **Interfaces:**
 - Produces: the §4 blow-to-start/abort gesture. `progress` is `0.0..1.0` for the UI bar.
@@ -312,7 +312,7 @@ class StartGestureDetector(private val thresholdHpa: Double) {
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -320,7 +320,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StartGestureDetectorTest {
-    private fun feed(d: StartGestureDetector, trace: List<com.cloudhaus.sensorapp.spirometry.capture.SpiroSample>): Boolean {
+    private fun feed(d: StartGestureDetector, trace: List<com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample>): Boolean {
         var done = false
         trace.forEach { if (d.onSample(it.timestampNs, it.pressureHpa)) done = true }
         return done
@@ -363,13 +363,13 @@ class StartGestureDetectorTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.StartGestureDetectorTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.StartGestureDetectorTest`
 Expected: FAIL
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
 import kotlin.math.max
 import kotlin.math.min
@@ -408,7 +408,7 @@ class StartGestureDetector(private val thresholdHpa: Double) {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.StartGestureDetectorTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.StartGestureDetectorTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -425,8 +425,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 4: GuidedAttemptMachine — Ready → Zeroing → Tidal
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedAttemptMachine.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedAttemptMachineTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedAttemptMachine.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedAttemptMachineTest.kt`
 
 **Interfaces:**
 - Consumes: `StartGestureDetector` (Task 3), `SpiroCaptureBuffer`/`SpiroSample` (Phase 1), models (Task 1).
@@ -463,9 +463,9 @@ class GuidedAttemptMachine(policy: PromptPolicy, referencePeakHpa: Double? = nul
 - [ ] **Step 1: Write the failing test** (tests use `referencePeakHpa = 400.0`, matching the synthetic blow's +400 hPa scale; thresholds derive from it: gesture 100 hPa, zero-quiet 20 hPa, tidal 16 hPa, inhale drop 40 hPa)
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -529,16 +529,16 @@ class GuidedAttemptMachineTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
 Expected: FAIL — class doesn't exist.
 
 - [ ] **Step 3: Implement** (full file; the P4–P6 branches are stubs completed in Task 5)
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroCaptureBuffer
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroCaptureBuffer
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 
 data class AttemptResult(
     val samples: List<SpiroSample>,
@@ -708,7 +708,7 @@ class GuidedAttemptMachine(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -725,7 +725,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 5: GuidedAttemptMachine — MaxInhale → ForcedExhale → Recovery → Done
 
 **Files:**
-- Modify: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedAttemptMachine.kt` (fill the three stub methods)
+- Modify: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedAttemptMachine.kt` (fill the three stub methods)
 - Test: extend `GuidedAttemptMachineTest.kt`
 
 **Interfaces:**
@@ -792,7 +792,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
 Expected: new tests FAIL (machine stalls in MaxInhale).
 
 - [ ] **Step 3: Implement** — replace the three stubs:
@@ -856,8 +856,8 @@ Expected: new tests FAIL (machine stalls in MaxInhale).
         }
         val liveGainHpa = oneSecondAgo?.let { s.pressureHpa - it.pressureHpa }
         val livePlateauHpa =
-            com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzer.PLATEAU_VOLUME_L /
-                com.cloudhaus.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+            com.bluewinglabs.sensorapp.spirometry.analysis.ManoeuvreAnalyzer.PLATEAU_VOLUME_L /
+                com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
         val plateauReached = sinceStartS >= 1.0 && liveGainHpa != null && liveGainHpa < livePlateauHpa
         if (plateauReached || sinceStartS >= GuidedTuning.EXHALE_MAX_S) {
             exhaleEndNs = s.timestampNs
@@ -882,7 +882,7 @@ Design note recorded in the code (as the comment above): spec §3 lists "≥ 6 s
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
 Expected: PASS (all, including Task 4's).
 
 - [ ] **Step 5: Commit**
@@ -930,7 +930,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 - [ ] **Step 2: Run tests**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedAttemptMachineTest`
 Expected: `abortGestureDuringTidalAborts` may already PASS (abort was wired in Task 4/5); `pausesOnlyPolicy…` must PASS too. If both pass immediately, that confirms the earlier wiring — still commit the tests as the behavioral lock. If either fails, fix the machine (not the test).
 
 - [ ] **Step 3: Commit**
@@ -947,8 +947,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 7: ManoeuvreAnalyzer exhale-window hint
 
 **Files:**
-- Modify: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/ManoeuvreAnalyzer.kt`
-- Test: extend `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/ManoeuvreAnalyzerTest.kt`
+- Modify: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/ManoeuvreAnalyzer.kt`
+- Test: extend `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/ManoeuvreAnalyzerTest.kt`
 
 **Interfaces:**
 - Produces: `ManoeuvreAnalyzer.analyze(series: FlowVolumeSeries, exhaleWindowS: ClosedFloatingPointRange<Double>? = null): SpiroMetrics?` — window bounds PEF search and end-of-exhale search. Default `null` keeps all existing call sites and tests working unchanged. Consumed by Task 9.
@@ -974,7 +974,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzerTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.ManoeuvreAnalyzerTest`
 Expected: FAIL — no such parameter.
 
 - [ ] **Step 3: Implement** — in `analyze`, derive index bounds and use them for the PEF and end-of-exhale searches (everything else unchanged):
@@ -1006,7 +1006,7 @@ Expected: FAIL — no such parameter.
 
 - [ ] **Step 4: Run the full analysis test suite** (regressions matter here)
 
-Run: `./gradlew :shared:testDebugUnitTest --tests "com.cloudhaus.sensorapp.spirometry.analysis.*"`
+Run: `./gradlew :shared:testDebugUnitTest --tests "com.bluewinglabs.sensorapp.spirometry.analysis.*"`
 Expected: PASS — old tests unchanged, new test green.
 
 - [ ] **Step 5: Commit**
@@ -1023,8 +1023,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 8: AttemptMeta guided fields + legacy compatibility
 
 **Files:**
-- Modify: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpirometrySessionStore.kt` (the `AttemptMeta` data class only)
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/store/AttemptMetaCompatTest.kt`
+- Modify: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpirometrySessionStore.kt` (the `AttemptMeta` data class only)
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/store/AttemptMetaCompatTest.kt`
 
 **Interfaces:**
 - Produces: `AttemptMeta` gains `guided: Boolean = false`, `exhaleStartNs: Long? = null`, `exhaleEndNs: Long? = null`. All existing constructor call sites keep compiling (defaults). Consumed by Task 9.
@@ -1032,7 +1032,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -1075,7 +1075,7 @@ class AttemptMetaCompatTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.store.AttemptMetaCompatTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.store.AttemptMetaCompatTest`
 Expected: FAIL — no such fields.
 
 - [ ] **Step 3: Implement** — append to `AttemptMeta`:
@@ -1088,7 +1088,7 @@ Expected: FAIL — no such fields.
 
 - [ ] **Step 4: Run the store test suite**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests "com.cloudhaus.sensorapp.spirometry.store.*"`
+Run: `./gradlew :shared:testDebugUnitTest --tests "com.bluewinglabs.sensorapp.spirometry.store.*"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1105,8 +1105,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 9: GuidedSessionConductor — attempt lifecycle
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedSessionConductor.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedSessionConductorTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedSessionConductor.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedSessionConductorTest.kt`
 
 **Interfaces:**
 - Consumes: machine (Tasks 4–6), `SpirometrySessionStore`/`AttemptMeta` (Task 8), `SignalProcessing.toSeries`, `ManoeuvreAnalyzer.analyze(series, window)` (Task 7), `QualityChecker.check`, `feedbackDe`, `SessionEvaluator`, `SPIRO_ANALYSIS_VERSION`, `DEFAULT_K_L_PER_HPA`.
@@ -1144,11 +1144,11 @@ class GuidedSessionConductor(
 - [ ] **Step 1: Write the failing test** (with an in-file fake IO, same pattern as `SpirometrySessionStoreTest`)
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
-import com.cloudhaus.sensorapp.spirometry.store.SpiroFileIo
-import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.store.SpiroFileIo
+import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -1233,27 +1233,27 @@ class GuidedSessionConductorTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedSessionConductorTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedSessionConductorTest`
 Expected: FAIL — class doesn't exist.
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.guided
+package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.cloudhaus.sensorapp.spirometry.analysis.AttemptQuality
-import com.cloudhaus.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
-import com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzer
-import com.cloudhaus.sensorapp.spirometry.analysis.QualityChecker
-import com.cloudhaus.sensorapp.spirometry.analysis.SPIRO_ANALYSIS_VERSION
-import com.cloudhaus.sensorapp.spirometry.analysis.SessionEvaluation
-import com.cloudhaus.sensorapp.spirometry.analysis.SessionEvaluator
-import com.cloudhaus.sensorapp.spirometry.analysis.SignalProcessing
-import com.cloudhaus.sensorapp.spirometry.analysis.SpiroMetrics
-import com.cloudhaus.sensorapp.spirometry.analysis.feedbackDe
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
-import com.cloudhaus.sensorapp.spirometry.store.AttemptMeta
-import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.spirometry.analysis.AttemptQuality
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+import com.bluewinglabs.sensorapp.spirometry.analysis.ManoeuvreAnalyzer
+import com.bluewinglabs.sensorapp.spirometry.analysis.QualityChecker
+import com.bluewinglabs.sensorapp.spirometry.analysis.SPIRO_ANALYSIS_VERSION
+import com.bluewinglabs.sensorapp.spirometry.analysis.SessionEvaluation
+import com.bluewinglabs.sensorapp.spirometry.analysis.SessionEvaluator
+import com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessing
+import com.bluewinglabs.sensorapp.spirometry.analysis.SpiroMetrics
+import com.bluewinglabs.sensorapp.spirometry.analysis.feedbackDe
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.store.AttemptMeta
+import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 
 /** Conducts a full §5 session above per-attempt machines. Sample-driven like the machine. */
 class GuidedSessionConductor(
@@ -1398,7 +1398,7 @@ class GuidedSessionConductor(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedSessionConductorTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedSessionConductorTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1520,7 +1520,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.guided.GuidedSessionConductorTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.guided.GuidedSessionConductorTest`
 Expected: new tests FAIL (stubs do nothing).
 
 - [ ] **Step 3: Implement** — replace the three stubs:
@@ -1572,7 +1572,7 @@ Expected: new tests FAIL (stubs do nothing).
 
 - [ ] **Step 4: Run the guided test suite**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests "com.cloudhaus.sensorapp.spirometry.guided.*"`
+Run: `./gradlew :shared:testDebugUnitTest --tests "com.bluewinglabs.sensorapp.spirometry.guided.*"`
 Expected: PASS (all guided tests, Tasks 1–10).
 
 - [ ] **Step 5: Commit**
@@ -1589,7 +1589,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 11: Android settings — prompt policy + reference peak
 
 **Files:**
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/settings/AndroidAppSettings.kt`
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/settings/AndroidAppSettings.kt`
 
 **Interfaces:**
 - Produces (consumed by Tasks 12/14): `promptPolicy: StateFlow<PromptPolicy>`, `setPromptPolicy(PromptPolicy)`, `spiroReferencePeakHpa: StateFlow<Double?>`, `setSpiroReferencePeakHpa(Double)`.
@@ -1619,7 +1619,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
     }
 ```
 
-Add to the companion: `const val KEY_PROMPT_POLICY = "spiro_prompt_policy"`, `const val KEY_SPIRO_REF_PEAK = "spiro_reference_peak_hpa"`. Import `com.cloudhaus.sensorapp.spirometry.guided.PromptPolicy`. Default is `ContinuousCoaching` (spec §3 prefers audible encouragement over the full blow) until E2 says otherwise.
+Add to the companion: `const val KEY_PROMPT_POLICY = "spiro_prompt_policy"`, `const val KEY_SPIRO_REF_PEAK = "spiro_reference_peak_hpa"`. Import `com.bluewinglabs.sensorapp.spirometry.guided.PromptPolicy`. Default is `ContinuousCoaching` (spec §3 prefers audible encouragement over the full blow) until E2 says otherwise.
 
 - [ ] **Step 2: Build**
 
@@ -1640,7 +1640,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 12: PromptPlayer (TTS, tones, haptics)
 
 **Files:**
-- Create: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/ui/spirometry/PromptPlayer.kt`
+- Create: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/ui/spirometry/PromptPlayer.kt`
 
 **Interfaces:**
 - Consumes: `PromptEvent`/`ToneKind`/`HapticKind` (Task 1).
@@ -1649,7 +1649,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.ui.spirometry
+package com.bluewinglabs.sensorapp.ui.spirometry
 
 import android.content.Context
 import android.media.AudioManager
@@ -1658,9 +1658,9 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
-import com.cloudhaus.sensorapp.spirometry.guided.HapticKind
-import com.cloudhaus.sensorapp.spirometry.guided.PromptEvent
-import com.cloudhaus.sensorapp.spirometry.guided.ToneKind
+import com.bluewinglabs.sensorapp.spirometry.guided.HapticKind
+import com.bluewinglabs.sensorapp.spirometry.guided.PromptEvent
+import com.bluewinglabs.sensorapp.spirometry.guided.ToneKind
 import java.util.Locale
 
 /** Renders machine prompt events. Native German TTS per spec §4; never blocks the flow. */
@@ -1726,7 +1726,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 13: Foreground service + manifest
 
 **Files:**
-- Create: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/spirometry/SpiroSessionService.kt`
+- Create: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/spirometry/SpiroSessionService.kt`
 - Modify: `androidApp/src/androidMain/AndroidManifest.xml`
 
 **Interfaces:**
@@ -1735,7 +1735,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Implement the service**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry
+package com.bluewinglabs.sensorapp.spirometry
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -1833,9 +1833,9 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 14: GuidedMeasurementScreen + navigation + robustness
 
 **Files:**
-- Create: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/ui/spirometry/GuidedMeasurementScreen.kt`
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/navigation/NavGraph.kt` (new route `spiroGuided`)
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/ui/settings/SettingsScreen.kt` (developer entry + policy switch)
+- Create: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/ui/spirometry/GuidedMeasurementScreen.kt`
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/navigation/NavGraph.kt` (new route `spiroGuided`)
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/ui/settings/SettingsScreen.kt` (developer entry + policy switch)
 
 **Interfaces:**
 - Consumes: conductor (Tasks 9–10), `PromptPlayer` (12), `SpiroSessionService` (13), settings (11), `SensorSourceProvider.createForMeasurement`, `SpiroSample`.
@@ -1843,7 +1843,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Implement the screen**
 
 ```kotlin
-package com.cloudhaus.sensorapp.ui.spirometry
+package com.bluewinglabs.sensorapp.ui.spirometry
 
 import android.app.Activity
 import android.os.Build
@@ -1865,13 +1865,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.cloudhaus.sensorapp.BuildConfig
-import com.cloudhaus.sensorapp.sensor.SensorSourceProvider
-import com.cloudhaus.sensorapp.settings.AndroidAppSettings
-import com.cloudhaus.sensorapp.spirometry.SpiroSessionService
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
-import com.cloudhaus.sensorapp.spirometry.guided.*
-import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.BuildConfig
+import com.bluewinglabs.sensorapp.sensor.SensorSourceProvider
+import com.bluewinglabs.sensorapp.settings.AndroidAppSettings
+import com.bluewinglabs.sensorapp.spirometry.SpiroSessionService
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.guided.*
+import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 

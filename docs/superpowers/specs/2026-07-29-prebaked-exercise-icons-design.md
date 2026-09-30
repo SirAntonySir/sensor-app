@@ -107,7 +107,7 @@ fun exerciseIconSlug(exerciseName: String): String? =
 - Platform display maps `exerciseIconSlug(name)` → its own resource; if `null`,
   fall back to the existing icon.
 - Placed alongside `ExerciseAnimationRouter` in
-  `shared/.../ui/animation/` (package `com.cloudhaus.sensorapp.ui.animation`).
+  `shared/.../ui/animation/` (package `com.bluewinglabs.sensorapp.ui.animation`).
 
 ### 3. The baker — headless Compose Desktop render
 

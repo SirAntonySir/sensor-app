@@ -44,17 +44,17 @@ Spec-implied failure modes; each line's test is pinned to the owning task:
 ### Task 1: Neutral recording primitives + typealias promotion
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/recording/PressureSample.kt`
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/recording/PressureSampleCsv.kt`
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/recording/SampleFileIo.kt`
-- Create: `shared/src/androidMain/kotlin/com/cloudhaus/sensorapp/recording/AndroidSampleFileIo.kt`
-- Create: `shared/src/iosMain/kotlin/com/cloudhaus/sensorapp/recording/IosSampleFileIo.kt`
-- Modify (replace body with typealias): `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/capture/SpiroCapture.kt`
-- Modify (replace body with typealias): `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpiroCsv.kt`
-- Modify (replace body with typealias): `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpiroFileIo.kt`
-- Modify (replace body with typealias): `shared/src/androidMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/AndroidSpiroFileIo.kt`
-- Modify (replace body with typealias): `shared/src/iosMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/IosSpiroFileIo.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/recording/RecordingPrimitivesTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/recording/PressureSample.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/recording/PressureSampleCsv.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/recording/SampleFileIo.kt`
+- Create: `shared/src/androidMain/kotlin/com/bluewinglabs/sensorapp/recording/AndroidSampleFileIo.kt`
+- Create: `shared/src/iosMain/kotlin/com/bluewinglabs/sensorapp/recording/IosSampleFileIo.kt`
+- Modify (replace body with typealias): `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/capture/SpiroCapture.kt`
+- Modify (replace body with typealias): `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpiroCsv.kt`
+- Modify (replace body with typealias): `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpiroFileIo.kt`
+- Modify (replace body with typealias): `shared/src/androidMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/AndroidSpiroFileIo.kt`
+- Modify (replace body with typealias): `shared/src/iosMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/IosSpiroFileIo.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/recording/RecordingPrimitivesTest.kt`
 
 **Interfaces:**
 - Produces: `data class PressureSample(val timestampNs: Long, val pressureHpa: Double)`; `class PressureRingBuffer(capacity: Int = 16_384)` with `add`, `snapshot(): List<PressureSample>`, `clear()`, `val size: Int`; `object PressureSampleCsv { const val HEADER; fun encode(List<PressureSample>): String; fun decode(String): List<PressureSample> }`; `interface SampleFileIo` (writeText/readText/list/delete/absolutePath); `class AndroidSampleFileIo(baseDir: File)`, `class IosSampleFileIo(baseDir: String)`. Old names remain valid via typealias: `SpiroSample`, `SpiroCaptureBuffer`, `SpiroCsv`, `SpiroFileIo`, `AndroidSpiroFileIo`, `IosSpiroFileIo`.
@@ -62,9 +62,9 @@ Spec-implied failure modes; each line's test is pinned to the owning task:
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.recording
+package com.bluewinglabs.sensorapp.recording
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -103,7 +103,7 @@ class RecordingPrimitivesTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.recording.RecordingPrimitivesTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.recording.RecordingPrimitivesTest`
 Expected: FAIL — `recording` package doesn't exist.
 
 - [ ] **Step 3: Create the neutral primitives**
@@ -111,7 +111,7 @@ Expected: FAIL — `recording` package doesn't exist.
 `recording/PressureSample.kt`:
 
 ```kotlin
-package com.cloudhaus.sensorapp.recording
+package com.bluewinglabs.sensorapp.recording
 
 /** One raw pressure sample. Sensor-hub timestamp; no computation at capture time. */
 data class PressureSample(val timestampNs: Long, val pressureHpa: Double)
@@ -136,7 +136,7 @@ class PressureRingBuffer(private val capacity: Int = DEFAULT_CAPACITY) {
 `recording/PressureSampleCsv.kt`:
 
 ```kotlin
-package com.cloudhaus.sensorapp.recording
+package com.bluewinglabs.sensorapp.recording
 
 object PressureSampleCsv {
     const val HEADER = "timestamp_ns,pressure_hpa"
@@ -164,7 +164,7 @@ object PressureSampleCsv {
 `recording/SampleFileIo.kt`:
 
 ```kotlin
-package com.cloudhaus.sensorapp.recording
+package com.bluewinglabs.sensorapp.recording
 
 /**
  * Platform-independent file I/O seam for local recording storage.
@@ -194,7 +194,7 @@ interface SampleFileIo {
 `recording/AndroidSampleFileIo.kt` (androidMain — copy the current `AndroidSpiroFileIo` body verbatim, only the class name and interface change):
 
 ```kotlin
-package com.cloudhaus.sensorapp.recording
+package com.bluewinglabs.sensorapp.recording
 
 import java.io.File
 
@@ -228,10 +228,10 @@ class AndroidSampleFileIo(private val baseDir: File) : SampleFileIo {
 `spirometry/capture/SpiroCapture.kt` — replace the whole file with:
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.capture
+package com.bluewinglabs.sensorapp.spirometry.capture
 
-import com.cloudhaus.sensorapp.recording.PressureRingBuffer
-import com.cloudhaus.sensorapp.recording.PressureSample
+import com.bluewinglabs.sensorapp.recording.PressureRingBuffer
+import com.bluewinglabs.sensorapp.recording.PressureSample
 
 /** Spirometry names retained for source compatibility; defined in `recording/`. */
 typealias SpiroSample = PressureSample
@@ -241,9 +241,9 @@ typealias SpiroCaptureBuffer = PressureRingBuffer
 `spirometry/store/SpiroCsv.kt` — replace the whole file with:
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.recording.PressureSampleCsv
+import com.bluewinglabs.sensorapp.recording.PressureSampleCsv
 
 typealias SpiroCsv = PressureSampleCsv
 ```
@@ -251,9 +251,9 @@ typealias SpiroCsv = PressureSampleCsv
 `spirometry/store/SpiroFileIo.kt` — replace the whole file with:
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.recording.SampleFileIo
+import com.bluewinglabs.sensorapp.recording.SampleFileIo
 
 typealias SpiroFileIo = SampleFileIo
 ```
@@ -261,9 +261,9 @@ typealias SpiroFileIo = SampleFileIo
 `spirometry/store/AndroidSpiroFileIo.kt` (androidMain) — replace with:
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.recording.AndroidSampleFileIo
+import com.bluewinglabs.sensorapp.recording.AndroidSampleFileIo
 
 typealias AndroidSpiroFileIo = AndroidSampleFileIo
 ```
@@ -271,9 +271,9 @@ typealias AndroidSpiroFileIo = AndroidSampleFileIo
 `spirometry/store/IosSpiroFileIo.kt` (iosMain) — replace with:
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.recording.IosSampleFileIo
+import com.bluewinglabs.sensorapp.recording.IosSampleFileIo
 
 typealias IosSpiroFileIo = IosSampleFileIo
 ```
@@ -302,9 +302,9 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 2: RecordingMeta base + AttemptMeta implements it
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/recording/RecordingMeta.kt`
-- Modify: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpirometrySessionStore.kt` (the `AttemptMeta` data class only)
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/recording/RecordingMetaTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/recording/RecordingMeta.kt`
+- Modify: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpirometrySessionStore.kt` (the `AttemptMeta` data class only)
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/recording/RecordingMetaTest.kt`
 
 **Interfaces:**
 - Consumes: nothing new.
@@ -313,9 +313,9 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.recording
+package com.bluewinglabs.sensorapp.recording
 
-import com.cloudhaus.sensorapp.spirometry.store.AttemptMeta
+import com.bluewinglabs.sensorapp.spirometry.store.AttemptMeta
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -352,7 +352,7 @@ class RecordingMetaTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.recording.RecordingMetaTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.recording.RecordingMetaTest`
 Expected: FAIL — `RecordingMeta` doesn't exist / `AttemptMeta` isn't a `RecordingMeta`.
 
 - [ ] **Step 3: Create the interface**
@@ -360,7 +360,7 @@ Expected: FAIL — `RecordingMeta` doesn't exist / `AttemptMeta` isn't a `Record
 `recording/RecordingMeta.kt`:
 
 ```kotlin
-package com.cloudhaus.sensorapp.recording
+package com.bluewinglabs.sensorapp.recording
 
 /**
  * Fields common to every stored recording (a spirometry attempt or an
@@ -377,7 +377,7 @@ interface RecordingMeta {
 
 - [ ] **Step 4: Make AttemptMeta implement it**
 
-In `SpirometrySessionStore.kt`, add the import `import com.cloudhaus.sensorapp.recording.RecordingMeta`, mark the four shared fields `override`, add the interface, and add the computed `schemaVersion`. The data class becomes:
+In `SpirometrySessionStore.kt`, add the import `import com.bluewinglabs.sensorapp.recording.RecordingMeta`, mark the four shared fields `override`, add the interface, and add the computed `schemaVersion`. The data class becomes:
 
 ```kotlin
 @Serializable
@@ -402,7 +402,7 @@ data class AttemptMeta(
 
 - [ ] **Step 5: Run the store suite (regression) + the new test**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests "com.cloudhaus.sensorapp.spirometry.store.*" --tests com.cloudhaus.sensorapp.recording.RecordingMetaTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests "com.bluewinglabs.sensorapp.spirometry.store.*" --tests com.bluewinglabs.sensorapp.recording.RecordingMetaTest`
 Expected: PASS — `AttemptMetaCompatTest` (legacy JSON decode + round-trip) still green, new test green.
 
 - [ ] **Step 6: Commit**
@@ -419,8 +419,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 3: ExerciseSessionMeta + ExerciseSessionStore
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/exercise/store/ExerciseSessionStore.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/exercise/store/ExerciseSessionStoreTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/exercise/store/ExerciseSessionStore.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/exercise/store/ExerciseSessionStoreTest.kt`
 
 **Interfaces:**
 - Consumes: `PressureSample`, `PressureSampleCsv`, `SampleFileIo`, `RecordingMeta` (Tasks 1-2).
@@ -453,10 +453,10 @@ class ExerciseSessionStore(io: SampleFileIo) {
 - [ ] **Step 1: Write the failing test** (in-file `FakeSampleFileIo`, mirroring `SpirometrySessionStoreTest`)
 
 ```kotlin
-package com.cloudhaus.sensorapp.exercise.store
+package com.bluewinglabs.sensorapp.exercise.store
 
-import com.cloudhaus.sensorapp.recording.PressureSample
-import com.cloudhaus.sensorapp.recording.SampleFileIo
+import com.bluewinglabs.sensorapp.recording.PressureSample
+import com.bluewinglabs.sensorapp.recording.SampleFileIo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -549,18 +549,18 @@ class ExerciseSessionStoreTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.exercise.store.ExerciseSessionStoreTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.exercise.store.ExerciseSessionStoreTest`
 Expected: FAIL — classes don't exist.
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.exercise.store
+package com.bluewinglabs.sensorapp.exercise.store
 
-import com.cloudhaus.sensorapp.recording.PressureSample
-import com.cloudhaus.sensorapp.recording.PressureSampleCsv
-import com.cloudhaus.sensorapp.recording.RecordingMeta
-import com.cloudhaus.sensorapp.recording.SampleFileIo
+import com.bluewinglabs.sensorapp.recording.PressureSample
+import com.bluewinglabs.sensorapp.recording.PressureSampleCsv
+import com.bluewinglabs.sensorapp.recording.RecordingMeta
+import com.bluewinglabs.sensorapp.recording.SampleFileIo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -650,7 +650,7 @@ class ExerciseSessionStore(private val io: SampleFileIo) {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.exercise.store.ExerciseSessionStoreTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.exercise.store.ExerciseSessionStoreTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -667,8 +667,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 4: ExerciseRecorder (SensorSource decorator)
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/exercise/record/ExerciseRecorder.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/exercise/record/ExerciseRecorderTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/exercise/record/ExerciseRecorder.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/exercise/record/ExerciseRecorderTest.kt`
 
 **Interfaces:**
 - Consumes: `SensorSource`, `PressureReading` (`sensor/SensorSource.kt`), `PressureRingBuffer`, `PressureSample`.
@@ -677,10 +677,10 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.exercise.record
+package com.bluewinglabs.sensorapp.exercise.record
 
-import com.cloudhaus.sensorapp.sensor.PressureReading
-import com.cloudhaus.sensorapp.sensor.SensorSource
+import com.bluewinglabs.sensorapp.sensor.PressureReading
+import com.bluewinglabs.sensorapp.sensor.SensorSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -736,18 +736,18 @@ class ExerciseRecorderTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.exercise.record.ExerciseRecorderTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.exercise.record.ExerciseRecorderTest`
 Expected: FAIL — class doesn't exist.
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.exercise.record
+package com.bluewinglabs.sensorapp.exercise.record
 
-import com.cloudhaus.sensorapp.recording.PressureRingBuffer
-import com.cloudhaus.sensorapp.recording.PressureSample
-import com.cloudhaus.sensorapp.sensor.PressureReading
-import com.cloudhaus.sensorapp.sensor.SensorSource
+import com.bluewinglabs.sensorapp.recording.PressureRingBuffer
+import com.bluewinglabs.sensorapp.recording.PressureSample
+import com.bluewinglabs.sensorapp.sensor.PressureReading
+import com.bluewinglabs.sensorapp.sensor.SensorSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
 
@@ -774,7 +774,7 @@ class ExerciseRecorder(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.exercise.record.ExerciseRecorderTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.exercise.record.ExerciseRecorderTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -791,21 +791,21 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 5: Android wiring — record on every exercise run
 
 **Files:**
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/di/SensorModule.kt` (add the store binding)
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/ui/exercise/ExerciseScreen.kt` (the `ExerciseRunner` composable)
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/di/SensorModule.kt` (add the store binding)
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/ui/exercise/ExerciseScreen.kt` (the `ExerciseRunner` composable)
 
 **Interfaces:**
 - Consumes: `ExerciseSessionStore`, `ExerciseRecorder`, `EXERCISE_SCHEMA_VERSION` (Tasks 3-4), the existing `SensorSourceProvider`, `LoggingSensorSource`, `ExerciseState`.
 
 - [ ] **Step 1: Add the Koin binding**
 
-In `SensorModule.kt`, add the import `import com.cloudhaus.sensorapp.exercise.store.ExerciseSessionStore` and, alongside the existing `SpirometrySessionStore` single, add:
+In `SensorModule.kt`, add the import `import com.bluewinglabs.sensorapp.exercise.store.ExerciseSessionStore` and, alongside the existing `SpirometrySessionStore` single, add:
 
 ```kotlin
     single { ExerciseSessionStore(AndroidSampleFileIo(File(androidContext().filesDir, "exercises"))) }
 ```
 
-(Import `com.cloudhaus.sensorapp.recording.AndroidSampleFileIo`. The existing `SpirometrySessionStore` single keeps using `AndroidSpiroFileIo`, now a typealias for the same class — leave it as is.)
+(Import `com.bluewinglabs.sensorapp.recording.AndroidSampleFileIo`. The existing `SpirometrySessionStore` single keeps using `AndroidSpiroFileIo`, now a typealias for the same class — leave it as is.)
 
 - [ ] **Step 2: Wire the recorder into `ExerciseRunner`**
 
@@ -867,7 +867,7 @@ LaunchedEffect(engineState) {
 }
 ```
 
-Add the imports: `com.cloudhaus.sensorapp.exercise.record.ExerciseRecorder`, `com.cloudhaus.sensorapp.exercise.store.ExerciseSessionStore`, `com.cloudhaus.sensorapp.exercise.store.ExerciseSessionMeta`, `android.os.Build`, `com.cloudhaus.sensorapp.BuildConfig`. Keep every other line of `ExerciseRunner` (the engine, animation, countdown, dispose) exactly as it is; only the source variable is now `recorder` and the two effects above are added/extended.
+Add the imports: `com.bluewinglabs.sensorapp.exercise.record.ExerciseRecorder`, `com.bluewinglabs.sensorapp.exercise.store.ExerciseSessionStore`, `com.bluewinglabs.sensorapp.exercise.store.ExerciseSessionMeta`, `android.os.Build`, `com.bluewinglabs.sensorapp.BuildConfig`. Keep every other line of `ExerciseRunner` (the engine, animation, countdown, dispose) exactly as it is; only the source variable is now `recorder` and the two effects above are added/extended.
 
 - [ ] **Step 3: Build + install**
 
@@ -875,9 +875,9 @@ Run: `./gradlew :androidApp:installDebug`
 Expected: BUILD SUCCESSFUL. Manual check (emulator with the DEBUG simulated sensor, or device): run any breathing exercise to its Complete overlay, then confirm a folder was written:
 
 ```bash
-adb shell run-as com.cloudhaus.sensorapp ls files/exercises
+adb shell run-as com.bluewinglabs.sensorapp ls files/exercises
 # expect: exercise-<epochMs>
-adb shell run-as com.cloudhaus.sensorapp cat files/exercises/exercise-*/session.json
+adb shell run-as com.bluewinglabs.sensorapp cat files/exercises/exercise-*/session.json
 # expect: exerciseName, success, and metric fields populated
 ```
 

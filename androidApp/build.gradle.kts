@@ -33,10 +33,10 @@ kotlin {
 }
 
 android {
-    namespace = "com.cloudhaus.sensorapp"
+    namespace = "com.bluewinglabs.sensorapp"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.cloudhaus.sensorapp"
+        applicationId = "com.bluewinglabs.sensorapp"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

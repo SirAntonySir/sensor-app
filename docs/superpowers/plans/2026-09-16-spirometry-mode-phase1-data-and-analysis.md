@@ -4,7 +4,7 @@
 
 **Goal:** Spirometry-grade raw capture (sensor-hub timestamps, max sampling rate, ring buffer), a persistent Attempt/Session store with metadata + CSV export, and a pure, versioned analysis library (FVC, FEV1, FEV1/FVC, PEF, FEF25-75, FET, BEV, plateau, quality checks, session evaluation) — surfaced through an Android "Spirometry lab" developer screen so real box experiments can start immediately.
 
-**Architecture:** Three strictly separated layers per spec §7: *Capture* (ring buffer, no computation), *Session-Store* (persists raw samples + metadata after the manoeuvre), *Analysis* (pure functions running on stored data, never live, versioned so old sessions can be recomputed). All new code lives in `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/{capture,store,analysis}/` except the lab screen (androidApp) and platform file IO. The spirometry mode is deliberately **not** an `ExerciseType` — spec §1 requires full separation from the training program; only the sensor stack is shared.
+**Architecture:** Three strictly separated layers per spec §7: *Capture* (ring buffer, no computation), *Session-Store* (persists raw samples + metadata after the manoeuvre), *Analysis* (pure functions running on stored data, never live, versioned so old sessions can be recomputed). All new code lives in `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/{capture,store,analysis}/` except the lab screen (androidApp) and platform file IO. The spirometry mode is deliberately **not** an `ExerciseType` — spec §1 requires full separation from the training program; only the sensor stack is shared.
 
 **Tech Stack:** Kotlin Multiplatform (Kotlin 2.1.20), kotlinx-serialization-json, Compose (Android lab screen), JUnit/kotlin.test in commonTest + androidUnitTest.
 
@@ -35,11 +35,11 @@
 ### Task 1: Sensor-hub timestamps on PressureReading
 
 **Files:**
-- Modify: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/sensor/SensorSource.kt`
-- Modify: `shared/src/androidMain/kotlin/com/cloudhaus/sensorapp/sensor/AndroidBarometerSource.kt`
-- Modify: `shared/src/iosMain/kotlin/com/cloudhaus/sensorapp/sensor/IosBarometerSource.kt`
-- Modify: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/sensor/MockSensorSource.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/sensor/PressureReadingTimestampTest.kt`
+- Modify: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/sensor/SensorSource.kt`
+- Modify: `shared/src/androidMain/kotlin/com/bluewinglabs/sensorapp/sensor/AndroidBarometerSource.kt`
+- Modify: `shared/src/iosMain/kotlin/com/bluewinglabs/sensorapp/sensor/IosBarometerSource.kt`
+- Modify: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/sensor/MockSensorSource.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/sensor/PressureReadingTimestampTest.kt`
 
 **Interfaces:**
 - Consumes: existing `PressureReading(pressure: Double, timestampMs: Long)`.
@@ -48,7 +48,7 @@
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.sensor
+package com.bluewinglabs.sensorapp.sensor
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -77,7 +77,7 @@ class PressureReadingTimestampTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.sensor.PressureReadingTimestampTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.sensor.PressureReadingTimestampTest`
 Expected: FAIL — `timestampNs` unresolved.
 
 - [ ] **Step 3: Implement**
@@ -143,9 +143,9 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 2: Max-rate measurement source
 
 **Files:**
-- Modify: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/sensor/SensorSourceProvider.kt`
-- Modify: `shared/src/androidMain/kotlin/com/cloudhaus/sensorapp/sensor/AndroidBarometerSource.kt`
-- Modify: `shared/src/androidMain/kotlin/com/cloudhaus/sensorapp/sensor/AndroidSensorSourceProvider.kt`
+- Modify: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/sensor/SensorSourceProvider.kt`
+- Modify: `shared/src/androidMain/kotlin/com/bluewinglabs/sensorapp/sensor/AndroidBarometerSource.kt`
+- Modify: `shared/src/androidMain/kotlin/com/bluewinglabs/sensorapp/sensor/AndroidSensorSourceProvider.kt`
 
 **Interfaces:**
 - Produces: `SensorSourceProvider.createForMeasurement(forceMock: Boolean = false): SensorSource` — interface default delegates to `create(forceMock)`, so `IosSensorSourceProvider` and Swift call sites are untouched. Android override requests `SENSOR_DELAY_FASTEST`.
@@ -203,8 +203,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 3: Capture ring buffer
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/capture/SpiroCapture.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/capture/SpiroCaptureBufferTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/capture/SpiroCapture.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/capture/SpiroCaptureBufferTest.kt`
 
 **Interfaces:**
 - Produces: `data class SpiroSample(val timestampNs: Long, val pressureHpa: Double)` and `class SpiroCaptureBuffer(capacity: Int = 16_384)` with `add(SpiroSample)`, `snapshot(): List<SpiroSample>`, `clear()`, `val size: Int`. Used by every later task.
@@ -212,7 +212,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.capture
+package com.bluewinglabs.sensorapp.spirometry.capture
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -245,13 +245,13 @@ class SpiroCaptureBufferTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.capture.SpiroCaptureBufferTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.capture.SpiroCaptureBufferTest`
 Expected: FAIL — classes don't exist.
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.capture
+package com.bluewinglabs.sensorapp.spirometry.capture
 
 /** One raw barometer sample. Spec §7: sensor-hub timestamp, no computation at capture time. */
 data class SpiroSample(val timestampNs: Long, val pressureHpa: Double)
@@ -275,7 +275,7 @@ class SpiroCaptureBuffer(private val capacity: Int = DEFAULT_CAPACITY) {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.capture.SpiroCaptureBufferTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.capture.SpiroCaptureBufferTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -292,8 +292,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 4: Attempt CSV format (encode + decode)
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpiroCsv.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpiroCsvTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpiroCsv.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpiroCsvTest.kt`
 
 **Interfaces:**
 - Consumes: `SpiroSample` (Task 3).
@@ -302,9 +302,9 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -337,15 +337,15 @@ class SpiroCsvTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.store.SpiroCsvTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.store.SpiroCsvTest`
 Expected: FAIL
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 
 object SpiroCsv {
     const val HEADER = "timestamp_ns,pressure_hpa"
@@ -372,7 +372,7 @@ object SpiroCsv {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.store.SpiroCsvTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.store.SpiroCsvTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -389,10 +389,10 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 5: File IO abstraction + platform implementations
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpiroFileIo.kt`
-- Create: `shared/src/androidMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/AndroidSpiroFileIo.kt`
-- Create: `shared/src/iosMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/IosSpiroFileIo.kt`
-- Test: `shared/src/androidUnitTest/kotlin/com/cloudhaus/sensorapp/spirometry/store/AndroidSpiroFileIoTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpiroFileIo.kt`
+- Create: `shared/src/androidMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/AndroidSpiroFileIo.kt`
+- Create: `shared/src/iosMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/IosSpiroFileIo.kt`
+- Test: `shared/src/androidUnitTest/kotlin/com/bluewinglabs/sensorapp/spirometry/store/AndroidSpiroFileIoTest.kt`
 
 **Interfaces:**
 - Produces: `interface SpiroFileIo` — plain interface (NOT expect/actual; the desktop target must not need an actual):
@@ -410,7 +410,7 @@ interface SpiroFileIo {
 - [ ] **Step 1: Write the failing Android test** (JVM unit test with a temp dir — same approach as the existing `DebugSessionStoreTest` in `shared/src/androidUnitTest`)
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
 import java.io.File
 import kotlin.test.Test
@@ -450,13 +450,13 @@ class AndroidSpiroFileIoTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.store.AndroidSpiroFileIoTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.store.AndroidSpiroFileIoTest`
 Expected: FAIL
 
 - [ ] **Step 3: Implement common interface (code above) + Android impl**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
 import java.io.File
 
@@ -485,7 +485,7 @@ class AndroidSpiroFileIo(private val baseDir: File) : SpiroFileIo {
 iOS impl (compile-only for now; exercised in Phase 4). Follow `IosSensorLogger`'s POSIX/`NSFileManager` style:
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.*
@@ -520,7 +520,7 @@ class IosSpiroFileIo(private val baseDir: String) : SpiroFileIo {
 
 - [ ] **Step 4: Run tests + link iOS framework**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.store.AndroidSpiroFileIoTest :shared:linkDebugFrameworkIosSimulatorArm64`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.store.AndroidSpiroFileIoTest :shared:linkDebugFrameworkIosSimulatorArm64`
 Expected: PASS (fix iOS interop signatures if the linker complains — check `IosSensorLogger.kt` for the working idioms in this codebase).
 
 - [ ] **Step 5: Commit**
@@ -537,8 +537,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 6: Session store (Attempt/Session persistence + metadata)
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpirometrySessionStore.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpirometrySessionStoreTest.kt` (with an in-memory `FakeSpiroFileIo` defined in the test file)
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpirometrySessionStore.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpirometrySessionStoreTest.kt` (with an in-memory `FakeSpiroFileIo` defined in the test file)
 
 **Interfaces:**
 - Consumes: `SpiroFileIo` (Task 5), `SpiroCsv`/`SpiroSample` (Tasks 3-4).
@@ -589,9 +589,9 @@ Look in `gradle/libs.versions.toml` and `shared/build.gradle.kts`. The serializa
 - [ ] **Step 2: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -652,15 +652,15 @@ class SpirometrySessionStoreTest {
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStoreTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStoreTest`
 Expected: FAIL
 
 - [ ] **Step 4: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.store
+package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -713,7 +713,7 @@ Note: `io.list("")` must list the base dir — verify `AndroidSpiroFileIo.list("
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests "com.cloudhaus.sensorapp.spirometry.store.*"`
+Run: `./gradlew :shared:testDebugUnitTest --tests "com.bluewinglabs.sensorapp.spirometry.store.*"`
 Expected: PASS
 
 - [ ] **Step 6: Commit**
@@ -730,8 +730,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 7: Signal processing (pressure→volume→flow, sampling stats)
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SignalProcessing.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SignalProcessingTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SignalProcessing.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SignalProcessingTest.kt`
 
 **Interfaces:**
 - Consumes: `SpiroSample`.
@@ -765,9 +765,9 @@ Physics note for the implementer: the phone sits in a closed box; exhaling into 
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -804,15 +804,15 @@ class SignalProcessingTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.SignalProcessingTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessingTest`
 Expected: FAIL
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 
 const val SPIRO_ANALYSIS_VERSION = 1
 const val DEFAULT_K_L_PER_HPA = 0.01
@@ -884,7 +884,7 @@ fun samplingStats(samples: List<SpiroSample>): SamplingStats {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.SignalProcessingTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessingTest`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -901,9 +901,9 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 8: Manoeuvre analyzer (FVC, FEV1, PEF, FEF25-75, FET, BEV, plateau)
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/ManoeuvreAnalyzer.kt`
-- Create (test util): `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SyntheticManoeuvre.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/ManoeuvreAnalyzerTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/ManoeuvreAnalyzer.kt`
+- Create (test util): `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SyntheticManoeuvre.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/ManoeuvreAnalyzerTest.kt`
 
 **Interfaces:**
 - Consumes: `FlowVolumeSeries` (Task 7).
@@ -936,9 +936,9 @@ Algorithm (standard back-extrapolation): find the flow maximum (PEF). Draw the t
 - [ ] **Step 1: Write the synthetic manoeuvre generator (test util)**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.math.exp
 
 /** Ideal FVC blow: linear flow rise to PEF over riseS, then exponential decay. */
@@ -980,7 +980,7 @@ object SyntheticManoeuvre {
 - [ ] **Step 2: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -988,7 +988,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class ManoeuvreAnalyzerTest {
-    private fun series(samples: List<com.cloudhaus.sensorapp.spirometry.capture.SpiroSample>) =
+    private fun series(samples: List<com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample>) =
         SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
 
     @Test
@@ -1024,13 +1024,13 @@ class ManoeuvreAnalyzerTest {
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzerTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.ManoeuvreAnalyzerTest`
 Expected: FAIL
 
 - [ ] **Step 4: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
 data class SpiroMetrics(
     val fvcL: Double,
@@ -1127,7 +1127,7 @@ object ManoeuvreAnalyzer {
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.ManoeuvreAnalyzerTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.ManoeuvreAnalyzerTest`
 Expected: PASS
 
 - [ ] **Step 6: Commit**
@@ -1144,8 +1144,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 9: Quality checks + user feedback strings
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/QualityChecker.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/QualityCheckerTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/QualityChecker.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/QualityCheckerTest.kt`
 
 **Interfaces:**
 - Consumes: `FlowVolumeSeries`, `SpiroMetrics`, `SyntheticManoeuvre` (tests).
@@ -1169,14 +1169,14 @@ Acceptance per spec §5: `HesitantStart` if NOT (`bev < 5 % FVC` OR `bev < 0.10 
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class QualityCheckerTest {
-    private fun analyzed(samples: List<com.cloudhaus.sensorapp.spirometry.capture.SpiroSample>):
+    private fun analyzed(samples: List<com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample>):
         Pair<FlowVolumeSeries, SpiroMetrics> {
         val s = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
         return s to assertNotNull(ManoeuvreAnalyzer.analyze(s))
@@ -1275,13 +1275,13 @@ class QualityCheckerTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.QualityCheckerTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.QualityCheckerTest`
 Expected: FAIL
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
 enum class QualityIssue { HesitantStart, Cough, TooShort, Leak, LowEffort }
 
@@ -1370,7 +1370,7 @@ fun feedbackDe(issue: QualityIssue): String = when (issue) {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.QualityCheckerTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.QualityCheckerTest`
 Expected: PASS (the cough/leak synthetic tests exercise heuristics — if one misses, tune the named constants, re-run, and note the change in the commit message).
 
 - [ ] **Step 5: Commit**
@@ -1387,8 +1387,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 10: Session evaluator (reproducibility, best attempt)
 
 **Files:**
-- Create: `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SessionEvaluator.kt`
-- Test: `shared/src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SessionEvaluatorTest.kt`
+- Create: `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SessionEvaluator.kt`
+- Test: `shared/src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SessionEvaluatorTest.kt`
 
 **Interfaces:**
 - Consumes: `SpiroMetrics`, `AttemptQuality`.
@@ -1415,7 +1415,7 @@ object SessionEvaluator {
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1475,13 +1475,13 @@ class SessionEvaluatorTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.spirometry.analysis.SessionEvaluatorTest`
+Run: `./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.spirometry.analysis.SessionEvaluatorTest`
 Expected: FAIL
 
 - [ ] **Step 3: Implement**
 
 ```kotlin
-package com.cloudhaus.sensorapp.spirometry.analysis
+package com.bluewinglabs.sensorapp.spirometry.analysis
 
 data class SessionEvaluation(
     val acceptableCount: Int,
@@ -1518,7 +1518,7 @@ object SessionEvaluator {
 
 - [ ] **Step 4: Run all spirometry tests**
 
-Run: `./gradlew :shared:testDebugUnitTest --tests "com.cloudhaus.sensorapp.spirometry.*"`
+Run: `./gradlew :shared:testDebugUnitTest --tests "com.bluewinglabs.sensorapp.spirometry.*"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1535,10 +1535,10 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ### Task 11: Android "Spirometry lab" screen + wiring
 
 **Files:**
-- Create: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/ui/spirometry/SpirometryLabScreen.kt`
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/di/SensorModule.kt`
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/navigation/NavGraph.kt`
-- Modify: `androidApp/src/androidMain/kotlin/com/cloudhaus/sensorapp/ui/settings/SettingsScreen.kt`
+- Create: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/ui/spirometry/SpirometryLabScreen.kt`
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/di/SensorModule.kt`
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/navigation/NavGraph.kt`
+- Modify: `androidApp/src/androidMain/kotlin/com/bluewinglabs/sensorapp/ui/settings/SettingsScreen.kt`
 - Modify (if needed): `androidApp/src/androidMain/res/xml/file_paths.xml`
 - Modify: `CLAUDE.md` (document the new subsystem)
 
@@ -1548,7 +1548,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: DI — register the store**
 
-In `SensorModule.kt` add (imports: `com.cloudhaus.sensorapp.spirometry.store.*`, `java.io.File`):
+In `SensorModule.kt` add (imports: `com.bluewinglabs.sensorapp.spirometry.store.*`, `java.io.File`):
 
 ```kotlin
 single { SpirometrySessionStore(AndroidSpiroFileIo(File(androidContext().filesDir, "spirometry"))) }
@@ -1559,7 +1559,7 @@ single { SpirometrySessionStore(AndroidSpiroFileIo(File(androidContext().filesDi
 `SpirometryLabScreen.kt` — mirror the structure/idioms of `SensorDebugScreen.kt` (koinInject, lifecycle-aware collection, FileProvider share):
 
 ```kotlin
-package com.cloudhaus.sensorapp.ui.spirometry
+package com.bluewinglabs.sensorapp.ui.spirometry
 
 import android.content.Intent
 import android.os.Build
@@ -1573,14 +1573,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.cloudhaus.sensorapp.BuildConfig
-import com.cloudhaus.sensorapp.sensor.SensorSourceProvider
-import com.cloudhaus.sensorapp.settings.AndroidAppSettings
-import com.cloudhaus.sensorapp.spirometry.analysis.*
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroCaptureBuffer
-import com.cloudhaus.sensorapp.spirometry.capture.SpiroSample
-import com.cloudhaus.sensorapp.spirometry.store.AttemptMeta
-import com.cloudhaus.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.BuildConfig
+import com.bluewinglabs.sensorapp.sensor.SensorSourceProvider
+import com.bluewinglabs.sensorapp.settings.AndroidAppSettings
+import com.bluewinglabs.sensorapp.spirometry.analysis.*
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroCaptureBuffer
+import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.store.AttemptMeta
+import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject

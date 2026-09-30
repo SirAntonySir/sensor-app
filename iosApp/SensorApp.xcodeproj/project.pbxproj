@@ -201,7 +201,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "RESOURCES_SRC=\"$SRCROOT/../shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources\"\nRESOURCES_DST=\"$TARGET_BUILD_DIR/$PRODUCT_NAME.app/compose-resources/composeResources/com.cloudhaus.sensorapp.resources\"\nif [ -d \"$RESOURCES_SRC\" ]; then\n  mkdir -p \"$RESOURCES_DST\"\n  cp -R \"$RESOURCES_SRC/\"* \"$RESOURCES_DST/\"\nfi\n";
+			shellScript = "RESOURCES_SRC=\"$SRCROOT/../shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources\"\nRESOURCES_DST=\"$TARGET_BUILD_DIR/$PRODUCT_NAME.app/compose-resources/composeResources/com.bluewinglabs.sensorapp.resources\"\nif [ -d \"$RESOURCES_SRC\" ]; then\n  mkdir -p \"$RESOURCES_DST\"\n  cp -R \"$RESOURCES_SRC/\"* \"$RESOURCES_DST/\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -246,7 +246,7 @@
 				);
 				MARKETING_VERSION = 0.1.0;
 				OTHER_LDFLAGS = "-framework shared";
-				PRODUCT_BUNDLE_IDENTIFIER = com.cloudhaus.sensorapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bluewinglabs.sensorapp;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -275,7 +275,7 @@
 				);
 				MARKETING_VERSION = 0.1.0;
 				OTHER_LDFLAGS = "-framework shared";
-				PRODUCT_BUNDLE_IDENTIFIER = com.cloudhaus.sensorapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bluewinglabs.sensorapp;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

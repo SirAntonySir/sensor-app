@@ -3,34 +3,34 @@
     <file name="build.gradle.kts">
         <error line="20" column="28" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/androidMain/kotlin/com/cloudhaus/sensorapp/sensor/AndroidBarometerSource.kt">
+    <file name="src/androidMain/kotlin/com/bluewinglabs/sensorapp/sensor/AndroidBarometerSource.kt">
         <error line="44" column="52" source="standard:discouraged-comment-location" />
         <error line="45" column="18" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/androidMain/kotlin/com/cloudhaus/sensorapp/sensor/AndroidSensorLogger.kt">
+    <file name="src/androidMain/kotlin/com/bluewinglabs/sensorapp/sensor/AndroidSensorLogger.kt">
         <error line="24" column="18" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/androidMain/kotlin/com/cloudhaus/sensorapp/sensor/AndroidSensorSourceProvider.kt">
+    <file name="src/androidMain/kotlin/com/bluewinglabs/sensorapp/sensor/AndroidSensorSourceProvider.kt">
         <error line="20" column="47" source="standard:multiline-if-else" />
         <error line="21" column="14" source="standard:multiline-if-else" />
     </file>
-    <file name="src/androidMain/kotlin/com/cloudhaus/sensorapp/sensor/DebugSessionStore.kt">
+    <file name="src/androidMain/kotlin/com/bluewinglabs/sensorapp/sensor/DebugSessionStore.kt">
         <error line="20" column="45" source="standard:function-signature" />
     </file>
-    <file name="src/androidMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/AndroidSpiroFileIo.kt">
+    <file name="src/androidMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/AndroidSpiroFileIo.kt">
         <error line="18" column="59" source="standard:function-signature" />
         <error line="28" column="62" source="standard:function-signature" />
     </file>
-    <file name="src/androidUnitTest/kotlin/com/cloudhaus/sensorapp/spirometry/store/AndroidSpiroFileIoTest.kt">
+    <file name="src/androidUnitTest/kotlin/com/bluewinglabs/sensorapp/spirometry/store/AndroidSpiroFileIoTest.kt">
         <error line="10" column="62" source="standard:statement-wrapping" />
         <error line="10" column="71" source="standard:statement-wrapping" />
         <error line="10" column="81" source="standard:statement-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/engine/AnimationState.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/engine/AnimationState.kt">
         <error line="7" column="17" source="standard:enum-wrapping" />
         <error line="7" column="31" source="standard:enum-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/engine/CountingBreathsEngine.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/engine/CountingBreathsEngine.kt">
         <error line="29" column="78" source="standard:trailing-comma-on-call-site" />
         <error line="36" column="97" source="standard:trailing-comma-on-call-site" />
         <error line="43" column="97" source="standard:trailing-comma-on-call-site" />
@@ -41,12 +41,12 @@
         <error line="71" column="77" source="standard:trailing-comma-on-call-site" />
         <error line="75" column="93" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/engine/ExerciseEngineFactory.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/engine/ExerciseEngineFactory.kt">
         <error line="22" column="29" source="standard:argument-list-wrapping" />
         <error line="22" column="54" source="standard:argument-list-wrapping" />
         <error line="22" column="59" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/engine/TimedBreathsEngine.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/engine/TimedBreathsEngine.kt">
         <error line="28" column="101" source="standard:trailing-comma-on-call-site" />
         <error line="36" column="105" source="standard:trailing-comma-on-call-site" />
         <error line="45" column="107" source="standard:trailing-comma-on-call-site" />
@@ -56,7 +56,7 @@
         <error line="74" column="27" source="standard:statement-wrapping" />
         <error line="74" column="41" source="standard:statement-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/model/Exercise.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/model/Exercise.kt">
         <error line="39" column="36" source="standard:parameter-list-spacing" />
         <error line="39" column="37" source="standard:no-multi-spaces" />
         <error line="39" column="42" source="standard:discouraged-comment-location" />
@@ -71,7 +71,7 @@
         <error line="50" column="34" source="standard:no-multi-spaces" />
         <error line="50" column="42" source="standard:discouraged-comment-location" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/sensor/MockSensorSource.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/sensor/MockSensorSource.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="29" column="18" source="standard:wrapping" />
         <error line="33" column="13" source="standard:wrapping" />
@@ -80,10 +80,10 @@
         <error line="39" column="27" source="standard:statement-wrapping" />
         <error line="39" column="43" source="standard:statement-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/sensor/SensorLogger.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/sensor/SensorLogger.kt">
         <error line="35" column="50" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/sensor/SensorSource.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/sensor/SensorSource.kt">
         <error line="17" column="26" source="standard:parameter-list-spacing" />
         <error line="17" column="27" source="standard:no-multi-spaces" />
         <error line="17" column="33" source="standard:discouraged-comment-location" />
@@ -95,14 +95,14 @@
         <error line="24" column="38" source="standard:no-multi-spaces" />
         <error line="25" column="38" source="standard:no-multi-spaces" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/ManoeuvreAnalyzer.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/ManoeuvreAnalyzer.kt">
         <error line="36" column="40" source="standard:no-multi-spaces" />
         <error line="49" column="9" source="standard:function-signature" />
         <error line="50" column="9" source="standard:function-signature" />
         <error line="50" column="65" source="standard:function-signature" />
         <error line="84" column="24" source="standard:multiline-if-else" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/QualityChecker.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/QualityChecker.kt">
         <error line="12" column="5" source="standard:spacing-between-declarations-with-comments" />
         <error line="22" column="37" source="standard:argument-list-wrapping" />
         <error line="22" column="57" source="standard:argument-list-wrapping" />
@@ -112,16 +112,16 @@
         <error line="55" column="53" source="standard:statement-wrapping" />
         <error line="55" column="63" source="standard:statement-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SignalProcessing.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SignalProcessing.kt">
         <error line="28" column="44" source="standard:statement-wrapping" />
         <error line="28" column="61" source="standard:statement-wrapping" />
         <error line="28" column="66" source="standard:statement-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/capture/SpiroCapture.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/capture/SpiroCapture.kt">
         <error line="19" column="24" source="standard:statement-wrapping" />
         <error line="19" column="60" source="standard:statement-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedAttemptMachine.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedAttemptMachine.kt">
         <error line="45" column="5" source="standard:spacing-between-declarations-with-comments" />
         <error line="93" column="52" source="standard:multiline-if-else" />
         <error line="94" column="14" source="standard:multiline-if-else" />
@@ -129,7 +129,7 @@
         <error line="236" column="48" source="standard:multiline-if-else" />
         <error line="237" column="26" source="standard:multiline-if-else" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedModels.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedModels.kt">
         <error line="33" column="1" source="standard:max-line-length" />
         <error line="35" column="59" source="standard:no-multi-spaces" />
         <error line="45" column="43" source="standard:no-multi-spaces" />
@@ -159,17 +159,17 @@
         <error line="82" column="42" source="standard:no-multi-spaces" />
         <error line="83" column="36" source="standard:no-multi-spaces" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedSessionConductor.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedSessionConductor.kt">
         <error line="57" column="5" source="standard:spacing-between-declarations-with-comments" />
         <error line="91" column="18" source="standard:argument-list-wrapping" />
         <error line="109" column="78" source="standard:multiline-if-else" />
         <error line="109" column="88" source="standard:multiline-if-else" />
         <error line="143" column="44" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpiroCsv.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpiroCsv.kt">
         <error line="13" column="50" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpirometrySessionStore.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpirometrySessionStore.kt">
         <error line="10" column="32" source="standard:parameter-list-spacing" />
         <error line="10" column="33" source="standard:no-multi-spaces" />
         <error line="10" column="39" source="standard:discouraged-comment-location" />
@@ -199,18 +199,18 @@
         <error line="63" column="67" source="standard:function-signature" />
         <error line="70" column="64" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/CountingBreathsDisplay.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/CountingBreathsDisplay.kt">
         <error line="3" column="1" source="standard:no-wildcard-imports" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/ExerciseAnimationRouter.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/ExerciseAnimationRouter.kt">
         <error line="13" column="5" source="standard:function-signature" />
         <error line="14" column="5" source="standard:function-signature" />
         <error line="14" column="35" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/TimedBreathsDisplay.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/TimedBreathsDisplay.kt">
         <error line="3" column="1" source="standard:no-wildcard-imports" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/candle/Candle.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/candle/Candle.kt">
         <error line="23" column="1" source="standard:no-unused-imports" />
         <error line="34" column="1" source="standard:spacing-between-declarations-with-comments" />
         <error line="136" column="37" source="standard:annotation" />
@@ -303,7 +303,7 @@
         <error line="549" column="36" source="standard:argument-list-wrapping" />
         <error line="550" column="21" source="standard:argument-list-wrapping" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/dandelion/Dandelion.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/dandelion/Dandelion.kt">
         <error line="244" column="28" source="standard:argument-list-wrapping" />
         <error line="246" column="26" source="standard:argument-list-wrapping" />
         <error line="246" column="43" source="standard:argument-list-wrapping" />
@@ -348,7 +348,7 @@
         <error line="462" column="51" source="standard:parameter-list-wrapping" />
         <error line="462" column="51" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/floatball/FloatBall.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/floatball/FloatBall.kt">
         <error line="126" column="37" source="standard:annotation" />
         <error line="178" column="5" source="standard:function-signature" />
         <error line="179" column="5" source="standard:function-signature" />
@@ -381,7 +381,7 @@
         <error line="523" column="69" source="standard:function-signature" />
         <error line="575" column="1" source="standard:no-consecutive-blank-lines" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/pinwheel/Pinwheel.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/pinwheel/Pinwheel.kt">
         <error line="34" column="1" source="standard:spacing-between-declarations-with-comments" />
         <error line="147" column="37" source="standard:annotation" />
         <error line="170" column="32" source="standard:argument-list-wrapping" />
@@ -398,30 +398,30 @@
         <error line="258" column="16" source="standard:parameter-list-wrapping" />
         <error line="258" column="16" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/pinwheel/WindmillHero.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/pinwheel/WindmillHero.kt">
         <error line="28" column="5" source="standard:function-signature" />
         <error line="29" column="5" source="standard:function-signature" />
         <error line="30" column="5" source="standard:function-signature" />
         <error line="31" column="5" source="standard:function-signature" />
         <error line="31" column="30" source="standard:function-signature" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/common/CountdownTimer.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/common/CountdownTimer.kt">
         <error line="10" column="1" source="standard:no-wildcard-imports" />
     </file>
-    <file name="src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/common/PressureIndicator.kt">
+    <file name="src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/common/PressureIndicator.kt">
         <error line="11" column="1" source="standard:no-wildcard-imports" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/sensor/PressureReadingTimestampTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/sensor/PressureReadingTimestampTest.kt">
         <error line="23" column="1" source="standard:max-line-length" />
         <error line="23" column="20" source="standard:argument-list-wrapping" />
         <error line="23" column="51" source="standard:argument-list-wrapping" />
         <error line="23" column="125" source="standard:argument-list-wrapping" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/sensor/SensorLoggingTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/sensor/SensorLoggingTest.kt">
         <error line="15" column="28" source="standard:statement-wrapping" />
         <error line="15" column="44" source="standard:statement-wrapping" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/ManoeuvreAnalyzerTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/ManoeuvreAnalyzerTest.kt">
         <error line="16" column="41" source="standard:no-multi-spaces" />
         <error line="17" column="51" source="standard:no-multi-spaces" />
         <error line="35" column="100" source="standard:trailing-comma-on-call-site" />
@@ -430,11 +430,11 @@
         <error line="69" column="43" source="standard:argument-list-wrapping" />
         <error line="69" column="121" source="standard:argument-list-wrapping" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/QualityCheckerTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/QualityCheckerTest.kt">
         <error line="8" column="26" source="standard:function-signature" />
-        <error line="8" column="95" source="standard:function-signature" />
+        <error line="8" column="98" source="standard:function-signature" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SessionEvaluatorTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SessionEvaluatorTest.kt">
         <error line="18" column="43" source="standard:wrapping" />
         <error line="22" column="9" source="standard:wrapping" />
         <error line="24" column="45" source="standard:no-multi-spaces" />
@@ -445,15 +445,15 @@
         <error line="42" column="43" source="standard:wrapping" />
         <error line="46" column="9" source="standard:wrapping" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SignalProcessingTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SignalProcessingTest.kt">
         <error line="32" column="47" source="standard:discouraged-comment-location" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/analysis/SyntheticManoeuvre.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/analysis/SyntheticManoeuvre.kt">
         <error line="22" column="29" source="standard:parameter-list-spacing" />
         <error line="22" column="30" source="standard:no-multi-spaces" />
         <error line="22" column="40" source="standard:discouraged-comment-location" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedAttemptMachineTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedAttemptMachineTest.kt">
         <error line="96" column="33" source="standard:no-multi-spaces" />
         <error line="141" column="20" source="standard:wrapping" />
         <error line="141" column="20" source="standard:argument-list-wrapping" />
@@ -480,14 +480,14 @@
         <error line="242" column="68" source="standard:argument-list-wrapping" />
         <error line="242" column="68" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedPromptsDeTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedPromptsDeTest.kt">
         <error line="16" column="1" source="standard:max-line-length" />
         <error line="16" column="22" source="standard:argument-list-wrapping" />
         <error line="16" column="103" source="standard:argument-list-wrapping" />
         <error line="16" column="129" source="standard:argument-list-wrapping" />
         <error line="18" column="1" source="standard:max-line-length" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedSessionConductorTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedSessionConductorTest.kt">
         <error line="14" column="66" source="standard:statement-wrapping" />
         <error line="14" column="93" source="standard:statement-wrapping" />
         <error line="17" column="36" source="standard:multiline-if-else" />
@@ -513,25 +513,25 @@
         <error line="207" column="79" source="standard:argument-list-wrapping" />
         <error line="207" column="79" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedTraceBuilder.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedTraceBuilder.kt">
         <error line="25" column="34" source="standard:statement-wrapping" />
         <error line="25" column="58" source="standard:statement-wrapping" />
         <error line="25" column="69" source="standard:statement-wrapping" />
         <error line="35" column="77" source="standard:function-signature" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/GuidedTraceBuilderTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/GuidedTraceBuilderTest.kt">
         <error line="11" column="34" source="standard:no-multi-spaces" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/guided/StartGestureDetectorTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/guided/StartGestureDetectorTest.kt">
         <error line="9" column="1" source="standard:max-line-length" />
         <error line="9" column="22" source="standard:parameter-list-wrapping" />
         <error line="9" column="22" source="standard:function-signature" />
         <error line="9" column="47" source="standard:parameter-list-wrapping" />
         <error line="9" column="47" source="standard:function-signature" />
-        <error line="9" column="114" source="standard:parameter-list-wrapping" />
-        <error line="9" column="114" source="standard:function-signature" />
+        <error line="9" column="117" source="standard:parameter-list-wrapping" />
+        <error line="9" column="117" source="standard:function-signature" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/store/AttemptMetaCompatTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/store/AttemptMetaCompatTest.kt">
         <error line="11" column="31" source="standard:statement-wrapping" />
         <error line="11" column="56" source="standard:statement-wrapping" />
         <error line="11" column="79" source="standard:statement-wrapping" />
@@ -542,7 +542,7 @@
         <error line="34" column="64" source="standard:argument-list-wrapping" />
         <error line="34" column="64" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="src/commonTest/kotlin/com/cloudhaus/sensorapp/spirometry/store/SpirometrySessionStoreTest.kt">
+    <file name="src/commonTest/kotlin/com/bluewinglabs/sensorapp/spirometry/store/SpirometrySessionStoreTest.kt">
         <error line="10" column="66" source="standard:statement-wrapping" />
         <error line="10" column="93" source="standard:statement-wrapping" />
         <error line="28" column="24" source="standard:argument-list-wrapping" />
@@ -550,22 +550,22 @@
         <error line="29" column="31" source="standard:argument-list-wrapping" />
         <error line="29" column="51" source="standard:argument-list-wrapping" />
     </file>
-    <file name="src/desktopMain/kotlin/com/cloudhaus/sensorapp/tools/BakeIcons.kt">
+    <file name="src/desktopMain/kotlin/com/bluewinglabs/sensorapp/tools/BakeIcons.kt">
         <error line="55" column="57" source="standard:function-signature" />
     </file>
-    <file name="src/iosMain/kotlin/com/cloudhaus/sensorapp/sensor/IosBarometerSource.kt">
+    <file name="src/iosMain/kotlin/com/bluewinglabs/sensorapp/sensor/IosBarometerSource.kt">
         <error line="37" column="35" source="standard:wrapping" />
         <error line="41" column="13" source="standard:wrapping" />
     </file>
-    <file name="src/iosMain/kotlin/com/cloudhaus/sensorapp/sensor/IosSensorLogger.kt">
+    <file name="src/iosMain/kotlin/com/bluewinglabs/sensorapp/sensor/IosSensorLogger.kt">
         <error line="30" column="34" source="standard:argument-list-wrapping" />
         <error line="30" column="52" source="standard:argument-list-wrapping" />
         <error line="47" column="39" source="standard:function-signature" />
     </file>
-    <file name="src/iosMain/kotlin/com/cloudhaus/sensorapp/spirometry/store/IosSpiroFileIo.kt">
+    <file name="src/iosMain/kotlin/com/bluewinglabs/sensorapp/spirometry/store/IosSpiroFileIo.kt">
         <error line="29" column="44" source="standard:function-signature" />
     </file>
-    <file name="src/iosMain/kotlin/com/cloudhaus/sensorapp/ui/platform/ComposeViewControllers.kt">
+    <file name="src/iosMain/kotlin/com/bluewinglabs/sensorapp/ui/platform/ComposeViewControllers.kt">
         <error line="15" column="5" source="standard:function-naming" />
         <error line="16" column="5" source="standard:function-signature" />
         <error line="16" column="47" source="standard:function-signature" />

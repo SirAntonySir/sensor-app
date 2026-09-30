@@ -4,7 +4,7 @@ How breath-driven exercise animations are structured, and how to add new ones.
 
 ## Overview
 
-Each exercise has its own dedicated `@Composable` under `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/<name>/`. The composable owns its own frame loop, particle/state structures, and procedural `Canvas` drawing. There is no shared rig engine or draw-list indirection — each exercise stands on its own. The cost is some boilerplate per exercise; the benefit is each animation can be styled independently and you never fight an engine abstraction.
+Each exercise has its own dedicated `@Composable` under `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/<name>/`. The composable owns its own frame loop, particle/state structures, and procedural `Canvas` drawing. There is no shared rig engine or draw-list indirection — each exercise stands on its own. The cost is some boilerplate per exercise; the benefit is each animation can be styled independently and you never fight an engine abstraction.
 
 ## The data type: `AnimationState`
 

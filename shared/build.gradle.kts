@@ -70,7 +70,7 @@ tasks.register<JavaExec>("bakeExerciseIcons") {
     val desktopMain = kotlin.targets.getByName("desktop").compilations.getByName("main")
     dependsOn(desktopMain.compileTaskProvider)
     classpath = desktopMain.output.allOutputs + desktopMain.runtimeDependencyFiles
-    mainClass.set("com.cloudhaus.sensorapp.tools.BakeIconsKt")
+    mainClass.set("com.bluewinglabs.sensorapp.tools.BakeIconsKt")
     args(
         "${rootProject.projectDir}/androidApp/src/androidMain/res/drawable-nodpi",
         "${rootProject.projectDir}/iosApp/iosApp/Assets.xcassets",
@@ -79,12 +79,12 @@ tasks.register<JavaExec>("bakeExerciseIcons") {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "com.cloudhaus.sensorapp.resources"
+    packageOfResClass = "com.bluewinglabs.sensorapp.resources"
     generateResClass = always
 }
 
 android {
-    namespace = "com.cloudhaus.sensorapp.shared"
+    namespace = "com.bluewinglabs.sensorapp.shared"
     compileSdk = 36
     defaultConfig {
         minSdk = 26

@@ -17,7 +17,7 @@ Gradle wrapper builds Android and the shared Kotlin/Native framework. iOS is gen
 
 # Tests
 ./gradlew :shared:allTests                          # run multiplatform tests (commonTest)
-./gradlew :shared:testDebugUnitTest --tests com.cloudhaus.sensorapp.pipeline.BreathDetectorTest  # single class
+./gradlew :shared:testDebugUnitTest --tests com.bluewinglabs.sensorapp.pipeline.BreathDetectorTest  # single class
 
 # iOS — regenerate the Xcode project after touching project.yml
 cd iosApp && xcodegen generate                      # then open SensorApp.xcodeproj
@@ -39,14 +39,14 @@ JDK 21 is required (`jvmTarget = "21"`, `JavaVersion.VERSION_21`). Android `comp
 
 ### Module layout
 
-`settings.gradle.kts` only includes `:shared` and `:androidApp`. All shared code lives directly in `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/` (the per-module split sketched in `docs/IMPLEMENTATION_PLAN.md` Phase 3 was never done).
+`settings.gradle.kts` only includes `:shared` and `:androidApp`. All shared code lives directly in `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/` (the per-module split sketched in `docs/IMPLEMENTATION_PLAN.md` Phase 3 was never done).
 
 Active source roots:
 - `shared/src/commonMain` — engines, sensor abstraction, pipeline, models, shared Compose UI
 - `shared/src/{androidMain,iosMain}` — `expect`/`actual` (e.g. `Time.kt`) and iOS Compose entry points
 - `androidApp/src/androidMain` — `MainActivity`, NavGraph, screens, `SensorViewModel`
 - `iosApp/iosApp` — SwiftUI views, Swift `SensorViewModel`, `ComposeAnimationView` SwiftUI bridge
-- `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/ui/animation/<exercise>/` — per-exercise Compose animation, one folder per exercise
+- `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/ui/animation/<exercise>/` — per-exercise Compose animation, one folder per exercise
 
 ### Exercise engine pipeline
 
@@ -93,7 +93,7 @@ Exercises that have real animation art show it as their list/pre-start icon. The
 
 ### Compose resources on iOS
 
-`shared/build.gradle.kts` sets `packageOfResClass = "com.cloudhaus.sensorapp.resources"`. The Xcode `postBuildScripts` step in `iosApp/project.yml` copies `shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources` into the app bundle at `compose-resources/composeResources/com.cloudhaus.sensorapp.resources/` — this path is what Compose Multiplatform's resource loader expects at runtime on iOS. Don't rename either side without changing the other.
+`shared/build.gradle.kts` sets `packageOfResClass = "com.bluewinglabs.sensorapp.resources"`. The Xcode `postBuildScripts` step in `iosApp/project.yml` copies `shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources` into the app bundle at `compose-resources/composeResources/com.bluewinglabs.sensorapp.resources/` — this path is what Compose Multiplatform's resource loader expects at runtime on iOS. Don't rename either side without changing the other.
 
 ### Spirometry (measurement mode, in progress)
 

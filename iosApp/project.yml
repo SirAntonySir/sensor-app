@@ -1,6 +1,6 @@
 name: SensorApp
 options:
-  bundleIdPrefix: com.cloudhaus
+  bundleIdPrefix: com.bluewinglabs
   deploymentTarget:
     iOS: "17.0"
   xcodeVersion: "26.2"
@@ -12,7 +12,7 @@ targets:
       - iosApp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.cloudhaus.sensorapp
+        PRODUCT_BUNDLE_IDENTIFIER: com.bluewinglabs.sensorapp
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: 1
         SWIFT_VERSION: "6.0"
@@ -46,7 +46,7 @@ targets:
       - name: Copy Compose Resources
         script: |
           RESOURCES_SRC="$SRCROOT/../shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources"
-          RESOURCES_DST="$TARGET_BUILD_DIR/$PRODUCT_NAME.app/compose-resources/composeResources/com.cloudhaus.sensorapp.resources"
+          RESOURCES_DST="$TARGET_BUILD_DIR/$PRODUCT_NAME.app/compose-resources/composeResources/com.bluewinglabs.sensorapp.resources"
           if [ -d "$RESOURCES_SRC" ]; then
             mkdir -p "$RESOURCES_DST"
             cp -R "$RESOURCES_SRC/"* "$RESOURCES_DST/"

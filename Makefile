@@ -13,8 +13,8 @@ SHELL := /bin/bash
 
 # ---- Config -----------------------------------------------------------------
 
-ANDROID_APP_ID    := com.cloudhaus.sensorapp
-IOS_BUNDLE_ID     := com.cloudhaus.sensorapp
+ANDROID_APP_ID    := com.bluewinglabs.sensorapp
+IOS_BUNDLE_ID     := com.bluewinglabs.sensorapp
 IOS_SCHEME        := SensorApp
 IOS_PROJECT       := iosApp/SensorApp.xcodeproj
 IOS_APP_NAME      := SensorApp.app

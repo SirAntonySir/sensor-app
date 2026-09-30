@@ -1,4 +1,4 @@
-clau# CLAUDE.md
+# CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -36,7 +36,7 @@ JDK 21 is required (`jvmTarget = "21"`, `JavaVersion.VERSION_21`). Android `comp
 
 ### Module layout
 
-`settings.gradle.kts` only includes `:shared` and `:androidApp`. The `shared/sensor-api/`, `shared/pipeline/`, and `shared/animation-driver/` directories are scaffolding from `docs/IMPLEMENTATION_PLAN.md` Phase 3 but are **not** wired as Gradle subprojects — all shared code currently lives directly in `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/`. Treat them as empty placeholders unless explicitly splitting modules.
+`settings.gradle.kts` only includes `:shared` and `:androidApp`. All shared code lives directly in `shared/src/commonMain/kotlin/com/cloudhaus/sensorapp/` (the per-module split sketched in `docs/IMPLEMENTATION_PLAN.md` Phase 3 was never done).
 
 Active source roots:
 - `shared/src/commonMain` — engines, sensor abstraction, pipeline, models, shared Compose UI
@@ -92,12 +92,12 @@ Exercises that have real animation art show it as their list/pre-start icon. The
 
 ### Spirometry (measurement mode, in progress)
 
-Standalone measurement mode (spec: docs/superpowers/specs/2026-09-16-spirometrie-modus-spezifikation.pdf) — deliberately NOT an `ExerciseType`. Three layers under `shared/.../spirometry/`: `capture/` (ring buffer over sensor-hub `timestampNs`, no computation), `store/` (`SpirometrySessionStore` persists raw attempt CSVs + versioned JSON metadata under `filesDir/spirometry/`), `analysis/` (pure, versioned via `SPIRO_ANALYSIS_VERSION`; runs on stored data only — FVC/FEV1/PEF/FEF25-75/FET/BEV, quality checks, session evaluation). Android dev entry point: Settings → Developer → Spirometry lab. Volume conversion uses the uncalibrated `DEFAULT_K_L_PER_HPA` until the Phase-4 calibration mode exists. Health data stays local (DSGVO Art. 9) — do not sync via Supabase. Phase 2 adds the guided session flow: `shared/.../spirometry/guided/` (sample-driven `GuidedAttemptMachine` + `GuidedSessionConductor`, prompt events as data, `PromptPolicy` switch pending E2) with the Android shell in `ui/spirometry/GuidedMeasurementScreen.kt` (TTS `PromptPlayer`, `SpiroSessionService`, keep-screen-on/immersive/pinning). Entry: Settings → Developer → Geführte Messung.
+Standalone measurement mode (spec: docs/superpowers/specs/2026-09-16-spirometrie-modus-spezifikation.pdf) — deliberately NOT an `ExerciseType`. Three layers under `shared/.../spirometry/`: `capture/` (ring buffer over sensor-hub `timestampNs`, no computation), `store/` (`SpirometrySessionStore` persists raw attempt CSVs + versioned JSON metadata under `filesDir/spirometry/`), `analysis/` (pure, versioned via `SPIRO_ANALYSIS_VERSION`; runs on stored data only — FVC/FEV1/PEF/FEF25-75/FET/BEV, quality checks, session evaluation). Android dev entry point: Settings → Developer → Spirometry lab. Volume conversion uses the uncalibrated `DEFAULT_K_L_PER_HPA` until the Phase-4 calibration mode exists. Health data stays local (DSGVO Art. 9) — never sync it off-device. Phase 2 adds the guided session flow: `shared/.../spirometry/guided/` (sample-driven `GuidedAttemptMachine` + `GuidedSessionConductor`, prompt events as data, `PromptPolicy` switch pending E2) with the Android shell in `ui/spirometry/GuidedMeasurementScreen.kt` (TTS `PromptPlayer`, `SpiroSessionService`, keep-screen-on/immersive/pinning). Entry: Settings → Developer → Geführte Messung.
 
 ### Persistence
 
-Supabase (`postgrest-kt`, `auth-kt`) is in shared `commonMain` deps but no client is wired up yet — both `SensorViewModel`s currently hold completion state in memory only. Schema and auth strategy are sketched in `docs/IMPLEMENTATION_PLAN.md` Phase 5.
+Local files only — there is no network/sync dependency (Supabase and Ktor were removed; health data stays on-device per DSGVO Art. 9). Spirometry persists via `SpirometrySessionStore`; the unified exercise+measurement store is subsystem A (`docs/superpowers/specs/2026-09-29-unified-data-backbone-design.md`). Both `SensorViewModel`s currently hold exercise completion state in memory only.
 
 ## Versions & toolchain
 
-`gradle/libs.versions.toml` is the single source of truth. Current pins: Kotlin 2.1.20, AGP 8.9.3, Compose Multiplatform 1.7.3, Coroutines 1.10.1, Ktor 3.1.1, Supabase 3.1.1, Koin 4.0.4. The version targets in `docs/IMPLEMENTATION_PLAN.md` (Kotlin 2.3.20, AGP 9.0.0) are aspirational — the catalog is what actually builds.
+`gradle/libs.versions.toml` is the single source of truth. Current pins: Kotlin 2.1.20, AGP 8.9.3, Compose Multiplatform 1.7.3, Coroutines 1.10.1, Koin 4.0.4. The version targets in `docs/IMPLEMENTATION_PLAN.md` (Kotlin 2.3.20, AGP 9.0.0) are aspirational — the catalog is what actually builds.

@@ -39,9 +39,6 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.supabase.postgrest)
-            implementation(libs.supabase.auth)
-            implementation(libs.ktor.client.core)
             implementation(libs.koin.core)
             implementation(compose.runtime)
             implementation(compose.foundation)
@@ -55,11 +52,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.kotlinx.coroutines.android)
-            implementation(libs.ktor.client.cio)
             implementation(libs.koin.android)
-        }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
         }
         val desktopMain by getting
         desktopMain.dependencies {

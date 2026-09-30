@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Lint, JVM tests, Android build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: ktlint
+        run: ./gradlew ktlintCheck
+      - name: Shared tests (Android unit + desktop JVM)
+        run: ./gradlew :shared:testDebugUnitTest :shared:desktopTest
+      - name: Android debug build
+        run: ./gradlew :androidApp:assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports-android
+          path: '**/build/reports/'
+
+  ios:
+    # Kotlin/Native: catches JVM-only API use in commonMain and runs commonTest
+    # on the simulator. macOS minutes are billed at a multiple of Linux ones.
+    name: iOS framework + simulator tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Link framework and run tests
+        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 :shared:iosSimulatorArm64Test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports-ios
+          path: '**/build/reports/'

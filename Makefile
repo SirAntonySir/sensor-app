@@ -42,6 +42,14 @@ shared-ios: ## Build the iOS simulator framework (arm64)
 test: ## Run shared multiplatform tests
 	$(GRADLE) :shared:allTests
 
+.PHONY: lint
+lint: ## ktlint check (new violations only; see config/ktlint/baseline.xml)
+	$(GRADLE) ktlintCheck
+
+.PHONY: format
+format: ## ktlint auto-format (rewrites ALL files, baselined ones too)
+	$(GRADLE) ktlintFormat
+
 .PHONY: clean
 clean: ## Gradle clean + remove iOS build artifacts
 	$(GRADLE) clean

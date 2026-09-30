@@ -27,7 +27,10 @@ cd iosApp && xcodegen generate                      # then open SensorApp.xcodep
 # Exercise icons — re-render the prebaked PNG icons from the animation art
 ./gradlew :shared:bakeExerciseIcons                 # writes Android drawables + iOS imagesets
 
-# Lint / format — not yet wired (ktlint/detekt/SwiftLint planned per docs/IMPLEMENTATION_PLAN.md)
+# Lint — ktlint on all modules; pre-existing violations frozen in <module>/config/ktlint/baseline.xml
+./gradlew ktlintCheck                               # what CI runs (.github/workflows/ci.yml)
+# The baseline matches by line/column: editing a baselined file can resurface its old
+# violations — fix them in the touched code (don't regenerate the baseline to hide them).
 ```
 
 JDK 21 is required (`jvmTarget = "21"`, `JavaVersion.VERSION_21`). Android `compileSdk = 36`, `minSdk = 26`. iOS deployment target 17.0, Swift 6.0, Xcode 26.2.

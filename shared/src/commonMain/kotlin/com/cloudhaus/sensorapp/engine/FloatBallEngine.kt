@@ -26,42 +26,47 @@ class FloatBallEngine(
     private var job: Job? = null
 
     override fun start(calibration: CalibrationData?) {
+        val cal = calibration ?: CalibrationData()
         _state.value = ExerciseState.Active(AnimationState.FloatBall())
 
         job = scope.launch {
             breathDetector.breathFlow.collect { event ->
                 val pressure = when (event) {
-                    is BreathEvent.Exhale -> event.velocity.toFloat()
+                    is BreathEvent.Exhale -> cal.exhalePercent(event.deltaHpa).toFloat()
                     else -> 0f
                 }
                 _state.value = ExerciseState.Active(
-                    AnimationState.FloatBall(pressure = pressure)
+                    AnimationState.FloatBall(pressure = pressure),
                 )
             }
         }
     }
 
-    override fun stop() { job?.cancel() }
+    override fun stop() {
+        job?.cancel()
+    }
 
     override fun onVirtualIntensity(intensity: Float) {
         // Cancel the breath-detector loop so it stops overwriting `pressure`
         // back to 0 between slider events.
-        job?.cancel(); job = null
+        job?.cancel()
+        job = null
         val clamped = intensity.coerceIn(0f, 100f)
         _state.value = ExerciseState.Active(
-            AnimationState.FloatBall(pressure = clamped)
+            AnimationState.FloatBall(pressure = clamped),
         )
     }
 
     override fun onVirtualBlow() {
-        job?.cancel(); job = null
+        job?.cancel()
+        job = null
         // Each click bumps burstId so BreathRigView fires a fresh end trigger,
         // and bumps the pressure floor so the ball reacts visually.
         val current = (_state.value as? ExerciseState.Active)?.animationState as? AnimationState.FloatBall
         val pressure = (current?.pressure ?: 0f).coerceAtLeast(80f)
         val nextBurst = (current?.burstId ?: 0) + 1
         _state.value = ExerciseState.Active(
-            AnimationState.FloatBall(pressure = pressure, burstId = nextBurst)
+            AnimationState.FloatBall(pressure = pressure, burstId = nextBurst),
         )
     }
 }

@@ -2,12 +2,12 @@ package com.cloudhaus.sensorapp.engine
 
 import com.cloudhaus.sensorapp.pipeline.BreathDetector
 import com.cloudhaus.sensorapp.pipeline.BreathEvent
-import com.cloudhaus.sensorapp.sensor.SensorSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 class CandleEngine(
@@ -19,67 +19,70 @@ class CandleEngine(
     private val _state = MutableStateFlow<ExerciseState>(ExerciseState.Idle)
     override val state: StateFlow<ExerciseState> = _state.asStateFlow()
     private var job: Job? = null
-
-    private var targetPressure = 30.0
-    private var maxCapacity = 0.0
     private var flameSize = 1f
 
+    /**
+     * Blow out the candle: every second spent at or above 70 % of the target
+     * erodes the flame by [FLAME_EROSION_PER_S]; at [BLOWN_OUT_SCALE] it's out.
+     * All pressures are percent of the calibrated max exhale.
+     */
     override fun start(calibration: CalibrationData?) {
-        val maxExhale = calibration?.maxExhale ?: 0.5
-        val basicPressure = maxExhale * 0.6
-        targetPressure = basicPressure + basicPressure * (difficulty / 100.0)
+        val cal = calibration ?: CalibrationData()
+        val targetPct = (TARGET_PCT * (1 + difficulty / 100.0)).coerceAtMost(MAX_TARGET_PCT)
+        var peakPct = 0.0
+        var lastMs: Long? = null
 
         _state.value = ExerciseState.Active(AnimationState.Candle())
 
         job = scope.launch {
-            breathDetector.breathFlow.collect { event ->
-                val pressureDiff = when (event) {
-                    is BreathEvent.Exhale -> event.velocity
-                    is BreathEvent.Inhale -> 0.0
-                    is BreathEvent.Idle -> 0.0
-                }
+            // Stop at Complete: cancel() alone lets already-emitted events
+            // through, which would overwrite the Complete state again.
+            breathDetector.breathFlow.takeWhile { _state.value !is ExerciseState.Complete }.collect { event ->
+                val nowMs = event.reading.timestampMs
+                val dtS = (nowMs - (lastMs ?: nowMs)) / 1000f
+                lastMs = nowMs
 
-                if (pressureDiff > maxCapacity) maxCapacity = pressureDiff
+                val pct = if (event is BreathEvent.Exhale) cal.exhalePercent(event.deltaHpa) else 0.0
+                if (pct > peakPct) peakPct = pct
 
                 val colorZone = when {
-                    pressureDiff >= targetPressure * 0.7 && pressureDiff <= targetPressure * 1.2 -> ColorZone.Green
-                    pressureDiff >= targetPressure * 0.4 -> ColorZone.Orange
+                    pct >= targetPct * 0.7 -> ColorZone.Green
+                    pct >= targetPct * 0.4 -> ColorZone.Orange
                     else -> ColorZone.Red
                 }
-
-                if (colorZone == ColorZone.Red && pressureDiff > 8) {
-                    flameSize = (flameSize - 0.002f).coerceAtLeast(0.3f)
+                if (colorZone == ColorZone.Green) {
+                    flameSize = (flameSize - FLAME_EROSION_PER_S * dtS).coerceAtLeast(0f)
                 }
-
-                val isBlownOut = flameSize <= 0.35f
+                val isBlownOut = flameSize <= BLOWN_OUT_SCALE
 
                 _state.value = ExerciseState.Active(
                     AnimationState.Candle(
                         isBlownOut = isBlownOut,
                         flameScale = flameSize,
                         colorZone = colorZone,
-                        pressure = pressureDiff.toFloat(),
-                    )
+                        pressure = pct.toFloat(),
+                    ),
                 )
 
                 if (isBlownOut) {
-                    val success = maxCapacity > targetPressure * 0.7
                     _state.value = ExerciseState.Complete(
-                        ExerciseResultData(success = success, capacity = maxCapacity)
+                        ExerciseResultData(success = peakPct >= targetPct * 0.7, capacity = peakPct),
                     )
-                    job?.cancel()
                 }
             }
         }
     }
 
-    override fun stop() { job?.cancel() }
+    override fun stop() {
+        job?.cancel()
+    }
 
     override fun onVirtualIntensity(intensity: Float) {
         // Cancel the breath-detector loop so it stops overwriting `pressure`
         // back to 0 between slider events; from here the slider is the sole
         // writer to _state.
-        job?.cancel(); job = null
+        job?.cancel()
+        job = null
         // The Candle composable runs its own flame-erosion sim driven by
         // breath, so the engine only has to publish the slider value as
         // pressure. The composable handles guttering, snuffing, and relight
@@ -91,12 +94,13 @@ class CandleEngine(
                 flameScale = 1f,
                 colorZone = ColorZone.Green,
                 pressure = clamped,
-            )
+            ),
         )
     }
 
     override fun onVirtualBlow() {
-        job?.cancel(); job = null
+        job?.cancel()
+        job = null
         flameSize = (flameSize - 0.15f).coerceAtLeast(0f)
         val isBlownOut = flameSize <= 0.1f
         _state.value = ExerciseState.Active(
@@ -105,12 +109,22 @@ class CandleEngine(
                 flameScale = flameSize,
                 colorZone = ColorZone.Green,
                 pressure = 50f,
-            )
+            ),
         )
         if (isBlownOut) {
             _state.value = ExerciseState.Complete(
-                ExerciseResultData(success = true, capacity = 50.0)
+                ExerciseResultData(success = true, capacity = 50.0),
             )
         }
+    }
+
+    companion object {
+        /** Target blow strength, percent of the calibrated max exhale. */
+        const val TARGET_PCT = 60.0
+        const val MAX_TARGET_PCT = 95.0
+
+        /** ≈ 2 s of on-target blowing takes the flame from 1.0 to [BLOWN_OUT_SCALE]. */
+        const val FLAME_EROSION_PER_S = 0.33f
+        const val BLOWN_OUT_SCALE = 0.35f
     }
 }

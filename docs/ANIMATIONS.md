@@ -60,7 +60,7 @@ fun Dandelion(
 ```
 
 Rules:
-- **`breath`** is normalized 0..100. The engine clamps to this range. Map non-linearly (`pow`, `sqrt`) when you need different feel at low vs. high intensity.
+- **`breath`** is normalized 0..100: percent of the user's calibrated max exhale (`CalibrationData.maxExhaleHpa`, see `ExhaleCalibrator`). The engine clamps to this range, so 100 means "as hard as this user blew during calibration". Map non-linearly (`pow`, `sqrt`) when you need different feel at low vs. high intensity.
 - **`endTrigger`** is the *only* event channel. Bumping it = "the discrete thing happened" (flame blown out, seeds released, tissue launched). Receive it with `LaunchedEffect(endTrigger) { if (endTrigger > 0) { … } }`. Bumping it again re-fires.
 - **`modifier`** must be forwarded to the root `Canvas` so the parent layout can size you.
 - Anything else is a tunable. Group related knobs into a data class (`DandelionPalette`, `DandelionConfig`, …) rather than a long parameter list.

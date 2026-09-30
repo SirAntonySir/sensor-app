@@ -13,30 +13,25 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cloudhaus.sensorapp.ui.exerciseIconDrawable
+import com.cloudhaus.sensorapp.BuildConfig
 import com.cloudhaus.sensorapp.engine.*
 import com.cloudhaus.sensorapp.model.ExerciseType
 import com.cloudhaus.sensorapp.model.StepConfig
-import com.cloudhaus.sensorapp.BuildConfig
 import com.cloudhaus.sensorapp.pipeline.BreathDetector
 import com.cloudhaus.sensorapp.sensor.LoggingSensorSource
 import com.cloudhaus.sensorapp.sensor.SensorLogger
 import com.cloudhaus.sensorapp.sensor.SensorSourceProvider
 import com.cloudhaus.sensorapp.settings.AndroidAppSettings
 import com.cloudhaus.sensorapp.ui.animation.ExerciseAnimationRouter
+import com.cloudhaus.sensorapp.ui.exerciseIconDrawable
 import com.cloudhaus.sensorapp.viewmodel.SensorViewModel
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
-private enum class ScreenPhase { Instructions, Countdown, Active, Complete }
+private enum class ScreenPhase { Instructions, Calibration, Countdown, Active, Complete }
 
 @Composable
-fun ExerciseScreen(
-    exerciseName: String,
-    unitId: Int,
-    viewModel: SensorViewModel,
-    onFinish: () -> Unit,
-) {
+fun ExerciseScreen(exerciseName: String, unitId: Int, viewModel: SensorViewModel, onFinish: () -> Unit) {
     val provider = koinInject<SensorSourceProvider>()
     val settings = koinInject<AndroidAppSettings>()
     val forceMock by settings.forceMockSensor.collectAsState()
@@ -67,8 +62,9 @@ private fun ExerciseRunner(
     val scope = rememberCoroutineScope()
     val logger = koinInject<SensorLogger>()
 
+    val usingBarometer = !forceMock && provider.barometerAvailable
     val sensor = remember {
-        val label = if (!forceMock && provider.barometerAvailable) "barometer" else "mock"
+        val label = if (usingBarometer) "barometer" else "mock"
         LoggingSensorSource(provider.create(forceMock), logger, label, exerciseName)
             .also { it.start() }
     }
@@ -84,6 +80,10 @@ private fun ExerciseRunner(
     }
 
     val engineState by engine.state.collectAsState()
+    val calibration by viewModel.calibration.collectAsState()
+    // Blow exercises scale their targets to the user's calibrated max exhale.
+    // The mock sine is too faint to calibrate against, so it keeps the default.
+    val needsCalibration = usingBarometer && exerciseType in BLOW_EXERCISES
     var screenPhase by remember { mutableStateOf(ScreenPhase.Instructions) }
     var countdown by remember { mutableIntStateOf(3) }
 
@@ -94,7 +94,7 @@ private fun ExerciseRunner(
                 delay(1000)
                 countdown--
             }
-            engine.start()
+            engine.start(calibration)
             screenPhase = ScreenPhase.Active
         }
     }
@@ -132,7 +132,25 @@ private fun ExerciseRunner(
             }
 
             when (screenPhase) {
-                ScreenPhase.Instructions -> InstructionsContent(exerciseName) { screenPhase = ScreenPhase.Countdown }
+                ScreenPhase.Instructions -> InstructionsContent(
+                    exerciseName = exerciseName,
+                    onStart = {
+                        val calibrate = needsCalibration && calibration == null
+                        screenPhase = if (calibrate) ScreenPhase.Calibration else ScreenPhase.Countdown
+                    },
+                    onRecalibrate = if (needsCalibration && calibration != null) {
+                        { screenPhase = ScreenPhase.Calibration }
+                    } else {
+                        null
+                    },
+                )
+                ScreenPhase.Calibration -> CalibrationContent(
+                    breathDetector = breathDetector,
+                    onCalibrated = {
+                        viewModel.setCalibration(it)
+                        screenPhase = ScreenPhase.Countdown
+                    },
+                )
                 ScreenPhase.Countdown -> CountdownContent(countdown)
                 ScreenPhase.Active -> ActiveOverlay(
                     exerciseName = exerciseName,
@@ -150,18 +168,19 @@ private fun ExerciseRunner(
 }
 
 @Composable
-private fun BarometerUnavailableContent(
-    allowMock: Boolean,
-    onUseMock: () -> Unit,
-    onBack: () -> Unit,
-) {
+private fun BarometerUnavailableContent(allowMock: Boolean, onUseMock: () -> Unit, onBack: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxSize().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Default.SensorsOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(72.dp))
+            Icon(
+                Icons.Default.SensorsOff,
+                null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(72.dp),
+            )
             Spacer(Modifier.height(24.dp))
             Text("Barometer unavailable", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
@@ -186,7 +205,7 @@ private fun BarometerUnavailableContent(
 }
 
 @Composable
-private fun InstructionsContent(exerciseName: String, onStart: () -> Unit) {
+private fun InstructionsContent(exerciseName: String, onStart: () -> Unit, onRecalibrate: (() -> Unit)?) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -196,24 +215,111 @@ private fun InstructionsContent(exerciseName: String, onStart: () -> Unit) {
         if (iconRes != null) {
             Image(painterResource(iconRes), null, modifier = Modifier.size(80.dp))
         } else {
-            Icon(exerciseIcon(exerciseName), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
+            Icon(
+                exerciseIcon(exerciseName),
+                null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(80.dp),
+            )
         }
         Spacer(Modifier.height(24.dp))
-        Text("Get ready for $exerciseName", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(
+            "Get ready for $exerciseName",
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(12.dp))
-        Text(exerciseDescription(exerciseName), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(
+            exerciseDescription(exerciseName),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(48.dp))
         Button(onClick = onStart, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
             Text("Start Exercise", Modifier.padding(vertical = 8.dp))
+        }
+        if (onRecalibrate != null) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onRecalibrate) { Text("Recalibrate breath strength") }
+        }
+    }
+}
+
+/**
+ * One maximal blow sets the 100 % that the blow exercises scale against. If no
+ * blow arrives, the user can retry or continue with the default scale.
+ */
+@Composable
+private fun CalibrationContent(breathDetector: BreathDetector, onCalibrated: (CalibrationData?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val calibrator = remember { ExhaleCalibrator(breathDetector, scope) }
+    val state by calibrator.state.collectAsState()
+
+    LaunchedEffect(Unit) { calibrator.start() }
+    DisposableEffect(Unit) { onDispose { calibrator.stop() } }
+    LaunchedEffect(state) {
+        (state as? CalibrationState.Done)?.let {
+            delay(600) // let the user see the blow registered
+            onCalibrated(it.calibration)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Default.Air, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(80.dp))
+        Spacer(Modifier.height(24.dp))
+        Text("Calibration", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(12.dp))
+        val message = when (state) {
+            CalibrationState.WaitingForBlow -> "Take a deep breath, then blow once as hard as you can."
+            is CalibrationState.Blowing -> "Keep blowing…"
+            is CalibrationState.Done -> "Got it!"
+            CalibrationState.NoBlow -> "No blow detected. Blow closer to the sensor and try again."
+        }
+        Text(
+            message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (state == CalibrationState.NoBlow) {
+            Spacer(Modifier.height(48.dp))
+            Button(
+                onClick = { calibrator.start() },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text("Try again", Modifier.padding(vertical = 8.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = { onCalibrated(null) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text("Continue without calibration", Modifier.padding(vertical = 8.dp))
+            }
         }
     }
 }
 
 @Composable
 private fun CountdownContent(countdown: Int) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         Text("$countdown", fontSize = 120.sp, color = MaterialTheme.colorScheme.primary)
-        Text("Get ready...", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "Get ready...",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -267,16 +373,42 @@ private fun CompleteOverlay(result: ExerciseResultData?, onDone: () -> Unit) {
     ) {
         Card {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
+                Icon(
+                    Icons.Default.CheckCircle,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(56.dp),
+                )
                 Spacer(Modifier.height(12.dp))
                 Text("Exercise Complete!", style = MaterialTheme.typography.headlineSmall)
                 if (result != null) {
                     Spacer(Modifier.height(16.dp))
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        result.capacity?.let { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Capacity", color = MaterialTheme.colorScheme.onSurfaceVariant); Text("${it.toInt()}", style = MaterialTheme.typography.titleMedium) } }
-                        result.breathCount?.let { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Breaths", color = MaterialTheme.colorScheme.onSurfaceVariant); Text("$it", style = MaterialTheme.typography.titleMedium) } }
-                        result.timeInGreenMs?.let { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Time in zone", color = MaterialTheme.colorScheme.onSurfaceVariant); Text("${it / 1000}s", style = MaterialTheme.typography.titleMedium) } }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Result", color = MaterialTheme.colorScheme.onSurfaceVariant); Text(if (result.success) "Success" else "Try again", style = MaterialTheme.typography.titleMedium) }
+                        result.capacity?.let {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Capacity", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${it.toInt()}", style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        result.breathCount?.let {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Breaths", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$it", style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        result.timeInGreenMs?.let {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Time in zone", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${it / 1000}s", style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Result", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (result.success) "Success" else "Try again",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
                     }
                 }
             }
@@ -287,6 +419,13 @@ private fun CompleteOverlay(result: ExerciseResultData?, onDone: () -> Unit) {
         }
     }
 }
+
+private val BLOW_EXERCISES = setOf(
+    ExerciseType.Candle,
+    ExerciseType.Windmill,
+    ExerciseType.Dandelion,
+    ExerciseType.FloatBall,
+)
 
 private fun exerciseTypeFromName(name: String) = when (name) {
     "Candle" -> ExerciseType.Candle
@@ -300,7 +439,12 @@ private fun exerciseTypeFromName(name: String) = when (name) {
 private fun configForExercise(name: String): StepConfig = when {
     name.contains("-") -> {
         val parts = name.split("-").mapNotNull { it.toIntOrNull() }
-        StepConfig(inhaleDuration = parts.getOrNull(0) ?: 4, holdDuration = parts.getOrNull(1) ?: 0, exhaleDuration = parts.getOrNull(2) ?: 4, breathCount = 5)
+        StepConfig(
+            inhaleDuration = parts.getOrNull(0) ?: 4,
+            holdDuration = parts.getOrNull(1) ?: 0,
+            exhaleDuration = parts.getOrNull(2) ?: 4,
+            breathCount = 5,
+        )
     }
     else -> StepConfig(breathCount = 5)
 }

@@ -11,6 +11,9 @@ struct ExerciseView: View {
     @State private var countdown = 3
     @State private var engine: (any ExerciseEngineWrapper)?
     @State private var intensity: Double = 0
+    @State private var calibrator: ExhaleCalibrator?
+    @State private var calibrationState: CalibrationState?
+    @State private var calibrationWatch: Kotlinx_coroutines_coreJob?
     @AppStorage("forceMockSensor") private var forceMock = false
 
     private var barometerAvailable: Bool {
@@ -43,6 +46,8 @@ struct ExerciseView: View {
                 switch phase {
                 case .instructions:
                     instructionsView
+                case .calibration:
+                    calibrationView
                 case .countdown:
                     countdownView
                 case .active:
@@ -52,6 +57,10 @@ struct ExerciseView: View {
                 }
             }
             .padding()
+        }
+        .onDisappear {
+            calibrationWatch?.cancel(cause: nil)
+            calibrator?.stop()
         }
     }
 
@@ -119,7 +128,7 @@ struct ExerciseView: View {
                 .padding(.horizontal)
             Spacer()
             Button {
-                startCountdown()
+                beginExercise(recalibrate: false)
             } label: {
                 Text("Start Exercise")
                     .font(.headline)
@@ -129,6 +138,62 @@ struct ExerciseView: View {
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             }
+            if viewModel.calibration != nil && isBlowExercise && usesBarometer {
+                Button("Recalibrate breath strength") {
+                    beginExercise(recalibrate: true)
+                }
+                .foregroundStyle(.teal)
+            }
+        }
+    }
+
+    // MARK: - Calibration
+    // One maximal blow sets the 100 % that the blow exercises scale against.
+    private var calibrationView: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            Image(systemName: "wind")
+                .font(.system(size: 80))
+                .foregroundStyle(.teal)
+            Text("Calibration")
+                .font(.title2.bold())
+            Text(calibrationMessage)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+            Spacer()
+            if calibrationState is CalibrationStateNoBlow {
+                Button {
+                    calibrator?.start()
+                } label: {
+                    Text("Try again")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.teal)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                Button {
+                    finishCalibration(nil)
+                } label: {
+                    Text("Continue without calibration")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.teal))
+                }
+            }
+        }
+    }
+
+    private var calibrationMessage: String {
+        switch calibrationState {
+        case is CalibrationStateBlowing: return "Keep blowing…"
+        case is CalibrationStateDone: return "Got it!"
+        case is CalibrationStateNoBlow: return "No blow detected. Blow closer to the sensor and try again."
+        default: return "Take a deep breath, then blow once as hard as you can."
         }
     }
 
@@ -243,20 +308,65 @@ struct ExerciseView: View {
         }
     }
 
-    private func startCountdown() {
+    private var isBlowExercise: Bool {
+        ["Candle", "Windmill", "Dandelion", "FloatBall"].contains(exerciseName)
+    }
+
+    /// The simulated sine is too faint to calibrate against; it keeps the default scale.
+    private var usesBarometer: Bool { !forceMock && barometerAvailable }
+
+    private func beginExercise(recalibrate: Bool) {
+        let wrapper = engine as? SharedExerciseEngine
+            ?? SharedExerciseEngine(exerciseName: exerciseName, forceMock: forceMock)
+        engine = wrapper
+        let needsCalibration = isBlowExercise && wrapper.usingBarometer
+        if needsCalibration && (recalibrate || viewModel.calibration == nil) {
+            startCalibration(wrapper)
+        } else {
+            startCountdown(wrapper)
+        }
+    }
+
+    private func startCalibration(_ wrapper: SharedExerciseEngine) {
+        phase = .calibration
+        let calibrator = wrapper.makeCalibrator()
+        self.calibrator = calibrator
+        calibrationWatch = CalibrationWatchKt.watchCalibration(calibrator: calibrator) { state in
+            MainActor.assumeIsolated {
+                calibrationState = state
+                if let done = state as? CalibrationStateDone {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(600)) // let the user see it registered
+                        finishCalibration(done.calibration)
+                    }
+                }
+            }
+        }
+        calibrator.start()
+    }
+
+    private func finishCalibration(_ calibration: CalibrationData?) {
+        calibrationWatch?.cancel(cause: nil)
+        calibrator?.stop()
+        calibrationWatch = nil
+        calibrator = nil
+        calibrationState = nil
+        viewModel.calibration = calibration
+        if let wrapper = engine as? SharedExerciseEngine {
+            startCountdown(wrapper)
+        }
+    }
+
+    private func startCountdown(_ wrapper: SharedExerciseEngine) {
         phase = .countdown
         countdown = 3
-
-        // Create the shared engine
-        let wrapper = SharedExerciseEngine(exerciseName: exerciseName, forceMock: forceMock)
-        engine = wrapper
 
         Task {
             for _ in 1...3 {
                 try? await Task.sleep(for: .seconds(1))
                 countdown -= 1
             }
-            wrapper.start()
+            wrapper.start(calibration: viewModel.calibration)
             phase = .active
         }
     }
@@ -287,7 +397,6 @@ struct ComposeAnimationView: UIViewControllerRepresentable {
 protocol ExerciseEngineWrapper {
     var stateFlow: any AnyObject { get }
     var usingBarometer: Bool { get }
-    func start()
     func stop()
     func onVirtualBlow()
     func onVirtualIntensity(_ intensity: Float)
@@ -327,7 +436,10 @@ class SharedExerciseEngine: ExerciseEngineWrapper {
         )
     }
 
-    func start() { engine.start(calibration: nil) }
+    func start(calibration: CalibrationData?) { engine.start(calibration: calibration) }
+    func makeCalibrator() -> ExhaleCalibrator {
+        ExhaleCalibrator(breathDetector: breathDetector, scope: IosHelpersKt.createMainScope())
+    }
     func stop() { engine.stop(); sensor.stop() }
     func onVirtualBlow() { engine.onVirtualBlow() }
     func onVirtualIntensity(_ intensity: Float) { engine.onVirtualIntensity(intensity: intensity) }
@@ -361,7 +473,7 @@ class SharedExerciseEngine: ExerciseEngineWrapper {
 // MARK: - Supporting Types
 
 enum ExercisePhase {
-    case instructions, countdown, active, complete
+    case instructions, calibration, countdown, active, complete
 }
 
 struct StatRow: View {

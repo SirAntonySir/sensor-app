@@ -1,6 +1,7 @@
 package com.cloudhaus.sensorapp.viewmodel
 
 import androidx.lifecycle.ViewModel
+import com.cloudhaus.sensorapp.engine.CalibrationData
 import com.cloudhaus.sensorapp.model.ExerciseUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,6 +10,15 @@ import kotlinx.coroutines.flow.update
 class SensorViewModel : ViewModel() {
     private val _units = MutableStateFlow(ExerciseUnit.allUnits)
     val units: StateFlow<List<ExerciseUnit>> = _units
+
+    // Start-of-session breath calibration, shared by every blow exercise until
+    // the app process ends or the user recalibrates. In memory only.
+    private val _calibration = MutableStateFlow<CalibrationData?>(null)
+    val calibration: StateFlow<CalibrationData?> = _calibration
+
+    fun setCalibration(calibration: CalibrationData?) {
+        _calibration.value = calibration
+    }
 
     // unitId -> exerciseName -> count
     private val completions = mutableMapOf<Int, MutableMap<String, Int>>()
@@ -37,9 +47,13 @@ class SensorViewModel : ViewModel() {
                     val prevComps = completions[prev.id]
                     val prevMin = if (prevComps != null && prevComps.size >= prev.exercises.size) {
                         prev.exercises.mapNotNull { prevComps[it] }.minOrNull() ?: 0
-                    } else 0
+                    } else {
+                        0
+                    }
                     prevMin >= 5
-                } else true
+                } else {
+                    true
+                }
 
                 unit.copy(
                     completions = minOf(minCompletions, 5),

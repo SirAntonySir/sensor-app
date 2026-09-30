@@ -1,10 +1,14 @@
 import Foundation
 import SwiftUI
+import shared
 
 @MainActor
 class SensorViewModel: ObservableObject {
     @Published var units: [ExerciseUnit] = ExerciseUnit.allUnits
     @Published private var exerciseCompletions: [String: [String: Int]] = [:] // unitId -> exerciseName -> count
+    /// Start-of-session breath calibration, shared by every blow exercise until
+    /// the app quits or the user recalibrates. In memory only.
+    @Published var calibration: CalibrationData?
 
     func completionCount(for exercise: String, in unitId: Int) -> Int {
         exerciseCompletions["\(unitId)"]?[exercise] ?? 0

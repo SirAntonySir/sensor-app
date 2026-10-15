@@ -102,6 +102,19 @@ class FlowVolumeCurveTest {
     }
 
     @Test
+    fun expiratoryLimbStartsAtZeroFlowWhenZeroPointSitsAtOnset() {
+        // Hold drifts down slightly, so the volume minimum (zero point) is the last
+        // sample before the steep blow; the smoothed flow there already carries the rise.
+        val series = guidedSeries { te, v -> if (te in -0.8..0.0) v - 0.01 * (te + 0.8) else v }
+        val c = assertNotNull(FlowVolumeCurveBuilder.build(series, window))
+        assertTrue(series.flowLs[c.metrics.zeroIdx] > 0.05, "precondition: onset smear at the zero point")
+        val first = c.expiratory.first()
+        assertEquals(0.0, first.flowLs, 0.05)
+        assertEquals(0.0, first.volumeL, 1e-9)
+        assertTrue(c.expiratory.all { it.volumeL >= 0.0 }, "nothing beyond TLC")
+    }
+
+    @Test
     fun markersMatchAnalyticBlow() {
         val c = assertNotNull(FlowVolumeCurveBuilder.build(guidedSeries(), window))
         val pef = assertNotNull(c.marker(FlowVolumeMarkerKind.PEF))

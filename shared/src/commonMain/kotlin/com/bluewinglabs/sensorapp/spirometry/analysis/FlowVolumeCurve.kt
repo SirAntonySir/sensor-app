@@ -39,6 +39,8 @@ data class FlowVolumeCurve(
 object FlowVolumeCurveBuilder {
     // An inspiratory limb is only "present" if it reaches this inspiratory flow.
     private const val MIN_INSPIRATORY_PEAK_LS = 0.2
+    // The plotted expiratory limb starts at the last sample with flow at or below this.
+    private const val ONSET_FLOW_LS = 0.05
 
     /**
      * Builds the plot from the same analysis the metrics come from, so curve and
@@ -55,7 +57,16 @@ object FlowVolumeCurveBuilder {
 
         var fvcIdx = m.zeroIdx
         for (i in m.zeroIdx..m.endIdx) if (s.volumeL[i] > s.volumeL[fvcIdx]) fvcIdx = i
-        val expiratory = (m.zeroIdx..fvcIdx).map { FlowVolumePoint(s.volumeL[it], s.flowLs[it]) }
+        // The zero point often sits right at the exhale onset, where the smoothed flow
+        // already carries the rise — the curve would start mid-air. Walk the plot start
+        // back to flow ≈ 0 (not before the window) and pin those points to TLC (x = 0).
+        // Plot data only: metrics and markers keep the zero point.
+        val windowLo = exhaleWindowS?.let { w -> s.timeS.indices.firstOrNull { s.timeS[it] >= w.start } } ?: 0
+        var plotStart = m.zeroIdx
+        while (plotStart > windowLo && s.flowLs[plotStart] > ONSET_FLOW_LS) plotStart--
+        val expiratory = (plotStart..fvcIdx).map {
+            FlowVolumePoint(if (it < m.zeroIdx) 0.0 else s.volumeL[it], s.flowLs[it])
+        }
 
         var pefIdx = m.zeroIdx
         for (i in m.zeroIdx..fvcIdx) if (s.flowLs[i] > s.flowLs[pefIdx]) pefIdx = i

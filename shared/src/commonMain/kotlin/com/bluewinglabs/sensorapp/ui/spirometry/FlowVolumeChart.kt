@@ -75,10 +75,14 @@ fun FlowVolumeChart(
                 val points = traces.flatMap { it.curve.expiratory + it.curve.inspiratory }
                 if (points.isEmpty()) return@Canvas
                 val xStep = niceStep(points.maxOf { it.volumeL }.coerceAtLeast(1.0))
-                val yStep = niceStep(points.maxOf { it.flowLs } - points.minOf { it.flowLs }.coerceAtMost(0.0))
+                val minFlow = points.minOf { it.flowLs }.coerceAtMost(0.0)
+                val yStep = niceStep(points.maxOf { it.flowLs } - minFlow)
+                // Inspiration is usually far smaller than expiration: give it its own,
+                // finer step so the axis ends just below the data instead of a full yStep.
+                val yStepNeg = minOf(yStep, niceStep(-minFlow * 2.5))
                 val xMax = ceil(points.maxOf { it.volumeL } / xStep).coerceAtLeast(1.0) * xStep
                 val yMax = ceil(points.maxOf { it.flowLs } / yStep).coerceAtLeast(1.0) * yStep
-                val yMin = floor(points.minOf { it.flowLs }.coerceAtMost(0.0) / yStep) * yStep
+                val yMin = floor(minFlow / yStepNeg) * yStepNeg
 
                 val left = 40.dp.toPx()
                 val right = size.width - 12.dp.toPx()
@@ -95,13 +99,15 @@ fun FlowVolumeChart(
                     drawText(t, topLeft = Offset(px(x) - t.size.width / 2f, bottom + 4.dp.toPx()))
                     x += xStep
                 }
-                var y = yMin
-                while (y <= yMax + 1e-9) {
+                fun yTick(y: Double, step: Double) {
                     drawLine(grid, Offset(left, py(y)), Offset(right, py(y)), 1f)
-                    val t = measurer.measure(tick(y, yStep), tickStyle)
+                    val t = measurer.measure(tick(y, step), tickStyle)
                     drawText(t, topLeft = Offset(left - t.size.width - 4.dp.toPx(), py(y) - t.size.height / 2f))
-                    y += yStep
                 }
+                var y = 0.0
+                while (y <= yMax + 1e-9) { yTick(y, yStep); y += yStep }
+                y = -yStepNeg
+                while (y >= yMin - 1e-9) { yTick(y, yStepNeg); y -= yStepNeg }
                 // Axes through the origin
                 drawLine(axis, Offset(left, py(0.0)), Offset(right, py(0.0)), 2f)
                 drawLine(axis, Offset(px(0.0), top), Offset(px(0.0), bottom), 2f)

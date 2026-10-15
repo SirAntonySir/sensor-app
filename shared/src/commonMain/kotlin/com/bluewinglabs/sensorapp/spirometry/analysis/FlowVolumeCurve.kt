@@ -37,6 +37,8 @@ object FlowVolumeCurveBuilder {
     // An inspiratory limb is only "present" if it reaches this inspiratory flow.
     private const val MIN_INSPIRATORY_PEAK_LS = 0.2
     private const val MAX_INHALE_LOOKBACK_S = 10.0
+    // Covers the smoothing smear of the onset (window 5 at 40–50 Hz ≈ ±0.05 s) with margin.
+    private const val MAX_ONSET_SKIP_S = 0.2
 
     /**
      * Builds the plot from the same analysis the metrics come from, so curve and
@@ -75,6 +77,10 @@ object FlowVolumeCurveBuilder {
     private fun inspiratoryLimb(s: FlowVolumeSeries, zeroIdx: Int): List<FlowVolumePoint> {
         val earliest = s.timeS[zeroIdx] - MAX_INHALE_LOOKBACK_S
         var start = zeroIdx
+        // The zero point often sits right at the exhale onset, and the smoothed flow
+        // just before it already contains the steep rise. Step back over that first.
+        val onsetLimit = s.timeS[zeroIdx] - MAX_ONSET_SKIP_S
+        while (start > 0 && s.flowLs[start - 1] >= INSPIRATION_FLOW_LS && s.timeS[start - 1] >= onsetLimit) start--
         while (start > 0 && s.flowLs[start - 1] < INSPIRATION_FLOW_LS && s.timeS[start - 1] >= earliest) start--
         // Drop the quiet head (zeroing hold) so the limb starts where inspiration starts.
         while (start < zeroIdx && s.flowLs[start] > -INSPIRATION_FLOW_LS) start++

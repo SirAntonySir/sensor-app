@@ -82,6 +82,20 @@ class FlowVolumeCurveTest {
     }
 
     @Test
+    fun inspiratoryLimbSurvivesZeroPointAtExhaleOnset() {
+        // Hold drifts down slightly, so the volume minimum (zero point) is the
+        // last sample before the steep blow. The smoothed flow just before it
+        // already contains the rise — the walk back must step over the onset.
+        val series = guidedSeries { te, v -> if (te in -0.8..0.0) v - 0.01 * (te + 0.8) else v }
+        val c = assertNotNull(FlowVolumeCurveBuilder.build(series, window))
+        val z = c.metrics.zeroIdx
+        assertTrue(series.flowLs[z - 1] >= 0.05, "precondition: onset leaks into flow before zero point")
+        assertTrue(c.inspiratory.isNotEmpty(), "inspiratory limb dropped")
+        assertEquals(inhaleL, c.inspiratory.first().volumeL, 0.05)
+        assertEquals(0.0, c.inspiratory.last().volumeL, 1e-9)
+    }
+
+    @Test
     fun markersMatchAnalyticBlow() {
         val c = assertNotNull(FlowVolumeCurveBuilder.build(guidedSeries(), window))
         val pef = assertNotNull(c.marker(FlowVolumeMarkerKind.PEF))

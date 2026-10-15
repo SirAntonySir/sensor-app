@@ -106,11 +106,9 @@ class GuidedSessionConductor(
         // No detected exhale window (P5 timeout, external abort) -> the manoeuvre never
         // happened; do NOT analyze unbounded, or the start-gesture blow masquerades as a
         // tiny manoeuvre and phantom metrics reach the SessionEvaluator.
-        val analyzed = if (r.exhaleStartNs == null || r.exhaleEndNs == null) null else runCatching {
+        val window = GuidedAnalysis.exhaleWindowS(r.samples, r.exhaleStartNs, r.exhaleEndNs)
+        val analyzed = if (window == null) null else runCatching {
             val series = SignalProcessing.toSeries(r.samples, r.zeroBaselineHpa)
-            val t0 = r.samples.first().timestampNs
-            val window = ((r.exhaleStartNs - t0) / 1e9 - GuidedTuning.EXHALE_WINDOW_LEAD_S)
-                .coerceAtLeast(0.0)..((r.exhaleEndNs - t0) / 1e9)
             ManoeuvreAnalyzer.analyze(series, window)?.let { m ->
                 m to QualityChecker.check(series, m, sessionBestPef(), skipLeakCheck = true)
             }

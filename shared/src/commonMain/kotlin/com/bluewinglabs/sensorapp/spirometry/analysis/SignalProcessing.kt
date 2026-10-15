@@ -9,10 +9,21 @@ import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 // v3: with an exhale-window hint the window end is the manoeuvre end (leaky
 // boxes break the model-flow end criterion), and the lip-leak check is
 // suspended for windowed analyses pending the E3 leak model.
-const val SPIRO_ANALYSIS_VERSION = 3
+// v4: FVC zero-point rebase — windowed (guided) analyses measure volume from
+// the point of maximal inhalation (volume minimum between window start and
+// PEF) instead of the zeroing baseline, and FVC / FEF25-75 only look inside
+// the window (the start gesture before it no longer leaks into either).
+const val SPIRO_ANALYSIS_VERSION = 4
 const val DEFAULT_K_L_PER_HPA = 0.4
 
-class FlowVolumeSeries(val timeS: DoubleArray, val volumeL: DoubleArray, val flowLs: DoubleArray)
+class FlowVolumeSeries(val timeS: DoubleArray, val volumeL: DoubleArray, val flowLs: DoubleArray) {
+    /** Same series with volume shifted so that `volumeL[idx]` becomes 0. Flow is unaffected. */
+    fun rebasedAt(idx: Int): FlowVolumeSeries {
+        val offset = volumeL[idx]
+        if (offset == 0.0) return this
+        return FlowVolumeSeries(timeS, DoubleArray(volumeL.size) { volumeL[it] - offset }, flowLs)
+    }
+}
 
 object SignalProcessing {
     fun baseline(samples: List<SpiroSample>, windowCount: Int = 50): Double =

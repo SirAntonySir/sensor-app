@@ -6,6 +6,8 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,7 +30,11 @@ import com.bluewinglabs.sensorapp.spirometry.analysis.SessionEvaluator
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import com.bluewinglabs.sensorapp.spirometry.guided.*
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.ui.spirometry.FlowVolumeChart
+import com.bluewinglabs.sensorapp.ui.spirometry.FlowVolumeTrace
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @Composable
@@ -125,7 +131,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -218,6 +224,8 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 }
                 Text(if (p.quality?.acceptable == true) "Versuch akzeptabel" else "Versuch verworfen")
                 p.feedbackDe.forEach { Text("• $it") }
+                Spacer(Modifier.height(16.dp))
+                AttemptCurves(store, conductor.sessionId, listOf(p.attemptIndex), p.attemptIndex)
                 Spacer(Modifier.height(24.dp))
                 Button(onClick = {
                     conductor.confirmFeedback()
@@ -238,16 +246,54 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 Text("Sitzung abgeschlossen", style = MaterialTheme.typography.titleLarge)
                 Text("${p.evaluation.acceptableCount} akzeptable Versuche" +
                     (p.evaluation.bestAttemptIndex?.let { ", bester: Versuch ${it + 1}" } ?: ""))
+                Spacer(Modifier.height(16.dp))
+                AttemptCurves(store, conductor.sessionId, p.outcomes.map { it.index }, p.evaluation.bestAttemptIndex)
                 Spacer(Modifier.height(24.dp))
                 Button(onClick = onBack) { Text("Fertig") }
             }
             is GuidedSessionConductor.SessionPhase.Stopped -> {
                 Text(p.messageDe, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(16.dp))
+                AttemptCurves(
+                    store, conductor.sessionId, p.outcomes.map { it.index },
+                    conductor.sessionId?.let { store.session(it)?.bestAttemptIndex },
+                )
                 Spacer(Modifier.height(24.dp))
                 Button(onClick = onBack) { Text("Fertig") }
             }
         }
     }
+}
+
+/** Flow-volume curves re-derived from the stored raw attempts; [bestIndex] is highlighted. */
+@Composable
+private fun AttemptCurves(
+    store: SpirometrySessionStore,
+    sessionId: String?,
+    indices: List<Int>,
+    bestIndex: Int?,
+) {
+    val curves by produceState<List<GuidedAnalysis.StoredCurve>?>(null, sessionId, indices) {
+        value = withContext(Dispatchers.IO) {
+            sessionId?.let { sid -> indices.mapNotNull { GuidedAnalysis.storedCurve(store, sid, it) } }.orEmpty()
+        }
+    }
+    val list = curves ?: return
+    if (list.isEmpty()) {
+        Text("Keine auswertbare Fluss-Volumen-Kurve", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    FlowVolumeChart(
+        traces = list.map {
+            FlowVolumeTrace(
+                curve = it.curve,
+                label = "Versuch ${it.attemptIndex + 1}",
+                highlighted = it.attemptIndex == bestIndex || list.size == 1,
+            )
+        },
+        uncalibrated = list.any { it.uncalibrated },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 private fun fmt2(v: Double) = ((v * 100).toLong() / 100.0).toString()

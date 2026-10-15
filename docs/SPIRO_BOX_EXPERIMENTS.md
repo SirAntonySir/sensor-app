@@ -135,6 +135,9 @@ index end-to-end.
   magnitude, rebase FVC to the exhale-window start (requires a
   `SPIRO_ANALYSIS_VERSION` bump; stored raw data can be re-analyzed). Until
   then, treat guided volumes as tuning data, not study results.
+  *Update 2026-10-15:* DONE in `SPIRO_ANALYSIS_VERSION` 4 — windowed analyses
+  measure volume from the volume minimum between window start and PEF, and
+  FVC/FEF25-75 ignore samples before the window. The k caveat still applies.
 
 ---
 

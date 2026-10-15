@@ -27,6 +27,8 @@ data class SpiroMetrics(
     val timeZeroS: Double,
     val endIdx: Int,
     val plateauReached: Boolean,
+    /** Volume zero point: index of maximal inhalation (windowed) or 0 (unbounded recordings). */
+    val zeroIdx: Int = 0,
 )
 
 object ManoeuvreAnalyzer {
@@ -45,24 +47,42 @@ object ManoeuvreAnalyzer {
         return series.volumeL[i - 1] + f * (series.volumeL[i] - series.volumeL[i - 1])
     }
 
+    /**
+     * [series] rebased to the attempt's volume zero point ([SpiroMetrics.zeroIdx]) — the frame
+     * every volume in [SpiroMetrics] is measured in.
+     */
+    fun rebased(series: FlowVolumeSeries, metrics: SpiroMetrics): FlowVolumeSeries =
+        series.rebasedAt(metrics.zeroIdx)
+
     fun analyze(
-        series: FlowVolumeSeries,
+        rawSeries: FlowVolumeSeries,
         exhaleWindowS: ClosedFloatingPointRange<Double>? = null,
     ): SpiroMetrics? {
-        val n = series.timeS.size
+        val n = rawSeries.timeS.size
         if (n < 10) return null
         val lo = exhaleWindowS?.let { w ->
-            series.timeS.indices.firstOrNull { series.timeS[it] >= w.start }
+            rawSeries.timeS.indices.firstOrNull { rawSeries.timeS[it] >= w.start }
         } ?: 0
         val hi = exhaleWindowS?.let { w ->
-            series.timeS.indices.lastOrNull { series.timeS[it] <= w.endInclusive }
+            rawSeries.timeS.indices.lastOrNull { rawSeries.timeS[it] <= w.endInclusive }
         } ?: (n - 1)
         if (hi - lo < 10) return null
 
         var pefIdx = lo
-        for (i in lo..hi) if (series.flowLs[i] > series.flowLs[pefIdx]) pefIdx = i
-        val pef = series.flowLs[pefIdx]
+        for (i in lo..hi) if (rawSeries.flowLs[i] > rawSeries.flowLs[pefIdx]) pefIdx = i
+        val pef = rawSeries.flowLs[pefIdx]
         if (pef < MIN_PEF_LS) return null
+
+        // v4 zero-point rebase. A guided manoeuvre starts from a max inhale BELOW the
+        // zeroing baseline; measuring from the baseline made FVC systematically low by
+        // the inhaled-from-box volume. The volume minimum between window start and PEF
+        // is the point of maximal inhalation. Unbounded lab recordings keep the baseline.
+        var zeroIdx = 0
+        if (exhaleWindowS != null) {
+            zeroIdx = lo
+            for (i in lo..pefIdx) if (rawSeries.volumeL[i] < rawSeries.volumeL[zeroIdx]) zeroIdx = i
+        }
+        val series = rawSeries.rebasedAt(zeroIdx)
 
         // Back-extrapolation: tangent with slope PEF through (t_pef, v_pef), crossing V=0.
         val timeZero = series.timeS[pefIdx] - series.volumeL[pefIdx] / pef
@@ -86,15 +106,15 @@ object ManoeuvreAnalyzer {
         }
 
         var fvc = 0.0
-        for (i in 0..endIdx) if (series.volumeL[i] > fvc) fvc = series.volumeL[i]
+        for (i in lo..endIdx) if (series.volumeL[i] > fvc) fvc = series.volumeL[i]
         if (fvc <= 0.0) return null
 
         val fev1 = volumeAt(series, timeZero + 1.0)
         val fet = series.timeS[endIdx] - timeZero
         val plateau = fvc - volumeAt(series, series.timeS[endIdx] - 1.0) < PLATEAU_VOLUME_L
 
-        val t25 = timeOfVolume(series, 0.25 * fvc, endIdx)
-        val t75 = timeOfVolume(series, 0.75 * fvc, endIdx)
+        val t25 = timeOfVolume(series, 0.25 * fvc, zeroIdx, endIdx)
+        val t75 = timeOfVolume(series, 0.75 * fvc, zeroIdx, endIdx)
         val fef2575 = if (t25 != null && t75 != null && t75 > t25) 0.5 * fvc / (t75 - t25) else null
 
         return SpiroMetrics(
@@ -108,11 +128,12 @@ object ManoeuvreAnalyzer {
             timeZeroS = timeZero,
             endIdx = endIdx,
             plateauReached = plateau,
+            zeroIdx = zeroIdx,
         )
     }
 
-    private fun timeOfVolume(series: FlowVolumeSeries, target: Double, endIdx: Int): Double? {
-        for (i in 1..endIdx) {
+    private fun timeOfVolume(series: FlowVolumeSeries, target: Double, fromIdx: Int, endIdx: Int): Double? {
+        for (i in maxOf(1, fromIdx)..endIdx) {
             if (series.volumeL[i] >= target) {
                 val dv = series.volumeL[i] - series.volumeL[i - 1]
                 if (dv == 0.0) return series.timeS[i]

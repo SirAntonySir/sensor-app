@@ -47,5 +47,19 @@ class GuidedTraceBuilder(
             baselineHpa + SyntheticManoeuvre.volumeAt(te, fvcL, pefLs, 0.08) / kLPerHpa
         }
 
+    /**
+     * Forced inspiration right after [forcedExhale]: volume above baseline falls
+     * exponentially from [fromL] (the exhaled FVC) to [toL], then holds.
+     */
+    fun forcedInhale(
+        fromL: Double = 4.0,
+        toL: Double = 0.0,
+        tauS: Double = 0.4,
+        durationS: Double = 3.0,
+        kLPerHpa: Double = 0.01,
+    ) = segment(durationS) { te ->
+        baselineHpa + (toL + (fromL - toL) * kotlin.math.exp(-te / tauS)) / kLPerHpa
+    }
+
     fun build(): List<SpiroSample> = samples.toList()
 }

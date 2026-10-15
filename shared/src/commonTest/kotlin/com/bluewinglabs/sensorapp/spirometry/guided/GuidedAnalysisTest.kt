@@ -27,6 +27,28 @@ class GuidedAnalysisTest {
     }
 
     @Test
+    fun storedForcedInhaleWindowYieldsInspiratoryLimb() {
+        val io = FakeSpiroFileIo()
+        val c = conductorTest.conductor(io)
+        c.confirmPreparation()
+        // Real-box scale: 4 L blow at k = 0.4, then breathe the box back in.
+        val trace = GuidedTraceBuilder()
+            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
+            .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpa = 0.4)
+            .forcedInhale(fromL = 4.0, toL = 0.0, kLPerHpa = 0.4).quiet(6.0)
+            .build()
+        conductorTest.feed(c, trace)
+        assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase)
+        val sid = c.sessionId!!
+        val meta = assertNotNull(SpirometrySessionStore(io).attemptMeta(sid, 0))
+        assertNotNull(meta.forcedInhaleStartNs)
+        assertNotNull(meta.forcedInhaleEndNs)
+        val stored = assertNotNull(GuidedAnalysis.storedCurve(SpirometrySessionStore(io), sid, 0))
+        assertTrue(stored.curve.inspiratory.isNotEmpty())
+        assertTrue(assertNotNull(stored.curve.pifLs) > 1.0)
+    }
+
+    @Test
     fun missingAttemptGivesNoCurve() {
         assertNull(GuidedAnalysis.storedCurve(SpirometrySessionStore(FakeSpiroFileIo()), "session-1", 0))
     }

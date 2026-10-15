@@ -47,8 +47,9 @@ import kotlin.math.roundToInt
 data class FlowVolumeTrace(val curve: FlowVolumeCurve, val label: String, val highlighted: Boolean = false)
 
 /**
- * Clinical-style flow-volume diagram: volume (L) on x, flow (L/s) on y, expiration
- * upward, inspiration below the axis. [uncalibrated] adds a visible "unkalibriert"
+ * Clinical flow-volume loop: x = lung volume above RV (each attempt's FVC minus
+ * exhaled volume), falling left to right — TLC on the left, RV (0) on the right;
+ * y = flow (L/s), expiration upward, forced inspiration below the axis. [uncalibrated] adds a visible "unkalibriert"
  * badge — volumes then come from the interim k, not a calibrated box.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -74,13 +75,17 @@ fun FlowVolumeChart(
             Canvas(Modifier.matchParentSize()) {
                 val points = traces.flatMap { it.curve.expiratory + it.curve.inspiratory }
                 if (points.isEmpty()) return@Canvas
-                val xStep = niceStep(points.maxOf { it.volumeL }.coerceAtLeast(1.0))
+                // Largest lung volume above RV; an inspiration ending past TLC reaches beyond FVC.
+                val maxLung = traces.maxOf { tr ->
+                    (tr.curve.expiratory + tr.curve.inspiratory).maxOf { tr.curve.metrics.fvcL - it.volumeL }
+                }.coerceAtLeast(1.0)
+                val xStep = niceStep(maxLung)
                 val minFlow = points.minOf { it.flowLs }.coerceAtMost(0.0)
                 val yStep = niceStep(points.maxOf { it.flowLs } - minFlow)
                 // Inspiration is usually far smaller than expiration: give it its own,
                 // finer step so the axis ends just below the data instead of a full yStep.
                 val yStepNeg = minOf(yStep, niceStep(-minFlow * 2.5))
-                val xMax = ceil(points.maxOf { it.volumeL } / xStep).coerceAtLeast(1.0) * xStep
+                val xMax = ceil(maxLung / xStep).coerceAtLeast(1.0) * xStep
                 val yMax = ceil(points.maxOf { it.flowLs } / yStep).coerceAtLeast(1.0) * yStep
                 val yMin = floor(minFlow / yStepNeg) * yStepNeg
 
@@ -88,7 +93,8 @@ fun FlowVolumeChart(
                 val right = size.width - 12.dp.toPx()
                 val top = 20.dp.toPx()
                 val bottom = size.height - 34.dp.toPx()
-                fun px(v: Double) = (left + (v / xMax) * (right - left)).toFloat()
+                // Lung volume -> pixel: xMax on the left, 0 (RV) on the right.
+                fun px(lungL: Double) = (left + ((xMax - lungL) / xMax) * (right - left)).toFloat()
                 fun py(f: Double) = (bottom - (f - yMin) / (yMax - yMin) * (bottom - top)).toFloat()
 
                 // Grid + tick labels
@@ -108,9 +114,9 @@ fun FlowVolumeChart(
                 while (y <= yMax + 1e-9) { yTick(y, yStep); y += yStep }
                 y = -yStepNeg
                 while (y >= yMin - 1e-9) { yTick(y, yStepNeg); y -= yStepNeg }
-                // Axes through the origin
+                // Flow zero line and the flow axis on the left.
                 drawLine(axis, Offset(left, py(0.0)), Offset(right, py(0.0)), 2f)
-                drawLine(axis, Offset(px(0.0), top), Offset(px(0.0), bottom), 2f)
+                drawLine(axis, Offset(left, top), Offset(left, bottom), 2f)
                 val xTitle = measurer.measure("Volumen (L)", tickStyle)
                 drawText(xTitle, topLeft = Offset(right - xTitle.size.width, size.height - xTitle.size.height))
                 drawText(measurer.measure("Fluss (L/s)", tickStyle), topLeft = Offset(0f, 0f))
@@ -119,14 +125,15 @@ fun FlowVolumeChart(
                 traces.sortedBy { it.highlighted }.forEach { tr ->
                     val color = if (tr.highlighted) highlight else muted
                     val width = (if (tr.highlighted) 3.dp else 1.5.dp).toPx()
-                    drawCurve(tr.curve.expiratory, color, width, ::px, ::py)
-                    drawCurve(tr.curve.inspiratory, color, width, ::px, ::py)
+                    val fvc = tr.curve.metrics.fvcL
+                    drawCurve(tr.curve.expiratory, color, width, { px(fvc - it) }, ::py)
+                    drawCurve(tr.curve.inspiratory, color, width, { px(fvc - it) }, ::py)
                 }
 
                 val placed = mutableListOf<Rect>()
                 traces.filter { it.highlighted }.forEach { tr ->
                     tr.curve.markers.forEach { mk ->
-                        val c = Offset(px(mk.volumeL), py(mk.flowLs))
+                        val c = Offset(px(tr.curve.metrics.fvcL - mk.volumeL), py(mk.flowLs))
                         if (mk.kind == FlowVolumeMarkerKind.FEV1) {
                             // FEV1 is a volume: dashed drop line to the volume axis.
                             drawLine(
@@ -185,7 +192,7 @@ private fun DrawScope.drawCurve(
     pts: List<FlowVolumePoint>,
     color: Color,
     width: Float,
-    px: (Double) -> Float,
+    px: (exhaledL: Double) -> Float,
     py: (Double) -> Float,
 ) {
     if (pts.size < 2) return

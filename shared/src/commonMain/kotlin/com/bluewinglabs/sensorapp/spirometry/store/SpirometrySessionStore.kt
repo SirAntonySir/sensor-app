@@ -19,6 +19,8 @@ data class AttemptMeta(
     val guided: Boolean = false,               // recorded via the Phase 2 guided flow
     val exhaleStartNs: Long? = null,           // live-detected manoeuvre window (analysis hint only)
     val exhaleEndNs: Long? = null,
+    val forcedInhaleStartNs: Long? = null,     // live-detected forced inspiration after the blow
+    val forcedInhaleEndNs: Long? = null,
 )
 
 @Serializable

@@ -9,6 +9,10 @@ data class AttemptResult(
     val exhaleStartNs: Long?,
     val exhaleEndNs: Long?,
     val peakOverpressureHpa: Double,
+    // Forced inspiration RV -> TLC right after the blow (closes the flow-volume
+    // loop); null when the user did not inhale within the wait timeout.
+    val forcedInhaleStartNs: Long? = null,
+    val forcedInhaleEndNs: Long? = null,
 )
 
 /**
@@ -26,6 +30,7 @@ class GuidedAttemptMachine(
         data class Tidal(val cycles: Int) : Phase
         data class MaxInhale(val progress: Double) : Phase
         data class ForcedExhale(val sinceStartS: Double) : Phase
+        data class ForcedInhale(val sinceStartS: Double) : Phase
         data class Recovery(val remainingS: Double) : Phase
         data object Done : Phase
         data object Aborted : Phase
@@ -61,6 +66,7 @@ class GuidedAttemptMachine(
             is Phase.Tidal -> GuidedPromptsDe.TIDAL
             is Phase.MaxInhale -> GuidedPromptsDe.MAX_INHALE
             is Phase.ForcedExhale -> GuidedPromptsDe.EXHALE
+            is Phase.ForcedInhale -> GuidedPromptsDe.FORCED_INHALE
             is Phase.Recovery -> GuidedPromptsDe.RECOVERY
             Phase.Done, Phase.Aborted -> ""
         }
@@ -88,6 +94,14 @@ class GuidedAttemptMachine(
     private val plateauWindow = ArrayDeque<SpiroSample>()
     private var recoveryEnteredNs = -1L
 
+    // ForcedInhale
+    private var forcedInhaleEnteredNs = -1L
+    private var forcedInhaleRefHpa = 0.0
+    private var forcedInhaleMin = Double.MAX_VALUE
+    private var forcedInhaleMinNs = -1L
+    private var forcedInhaleStartNs: Long? = null
+    private var forcedInhaleEndNs: Long? = null
+
     fun snapshotResult(): AttemptResult = AttemptResult(
         samples = capture.snapshot(),
         zeroBaselineHpa = if (zeroBaseline != 0.0) zeroBaseline
@@ -95,6 +109,8 @@ class GuidedAttemptMachine(
         exhaleStartNs = exhaleStartNs,
         exhaleEndNs = exhaleEndNs,
         peakOverpressureHpa = peakOverpressure,
+        forcedInhaleStartNs = forcedInhaleStartNs,
+        forcedInhaleEndNs = forcedInhaleEndNs,
     )
 
     fun onSample(s: SpiroSample): List<PromptEvent> {
@@ -106,6 +122,7 @@ class GuidedAttemptMachine(
             is Phase.Tidal -> stepTidal(s, events)
             is Phase.MaxInhale -> stepMaxInhale(s, events)
             is Phase.ForcedExhale -> stepForcedExhale(s, events)
+            is Phase.ForcedInhale -> stepForcedInhale(s, events)
             is Phase.Recovery -> stepRecovery(s, events)
             Phase.Done, Phase.Aborted -> Unit
         }
@@ -262,10 +279,58 @@ class GuidedAttemptMachine(
             liveGainHpa != null && liveGainHpa < gainFloorHpa
         if (plateauReached || sinceStartS >= GuidedTuning.EXHALE_MAX_S) {
             exhaleEndNs = s.timestampNs
-            recoveryEnteredNs = s.timestampNs
-            phase = Phase.Recovery(GuidedTuning.RECOVERY_S)
-            events += PromptEvent.Say(GuidedPromptsDe.RECOVERY)
+            // Reference = highest box pressure of the trailing second: if the user
+            // already started breathing in, the drop is measured from before it.
+            forcedInhaleRefHpa = maxOf(s.pressureHpa, plateauWindow.maxOf { it.pressureHpa })
+            forcedInhaleEnteredNs = s.timestampNs
+            forcedInhaleMin = Double.MAX_VALUE
+            forcedInhaleMinNs = -1L
+            forcedInhaleStartNs = null
+            forcedInhaleEndNs = null
+            phase = Phase.ForcedInhale(0.0)
+            events += PromptEvent.Say(GuidedPromptsDe.FORCED_INHALE)
         }
+    }
+
+    /**
+     * P5b: forced inspiration RV -> TLC, closing the flow-volume loop. Starts on a
+     * clear drop from the end-of-exhale pressure, ends on an inhale plateau like
+     * P4. Never aborts: no inhale within the timeout just skips to Recovery.
+     * Note: the box leaks while it holds the exhaled overpressure (E3), so the
+     * measured inspiration will not land exactly back at TLC.
+     */
+    private fun stepForcedInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
+        val sinceEnteredS = (s.timestampNs - forcedInhaleEnteredNs) / 1e9
+        val start = forcedInhaleStartNs
+        if (start == null) {
+            val drop = forcedInhaleRefHpa - s.pressureHpa
+            if (drop > GuidedTuning.FORCED_INHALE_START_FRACTION * peakOverpressure.coerceAtLeast(refPeak * 0.1)) {
+                forcedInhaleStartNs = s.timestampNs
+            } else if (sinceEnteredS > GuidedTuning.FORCED_INHALE_WAIT_S) {
+                enterRecovery(s, events)
+                return
+            }
+            phase = Phase.ForcedInhale(0.0)
+            if (forcedInhaleStartNs == null) return
+        }
+        val since = (s.timestampNs - forcedInhaleStartNs!!) / 1e9
+        phase = Phase.ForcedInhale(since)
+        if (s.pressureHpa < forcedInhaleMin - GuidedTuning.INHALE_TOL_FRACTION * refPeak) {
+            forcedInhaleMin = s.pressureHpa
+            forcedInhaleMinNs = s.timestampNs
+        }
+        val plateau = forcedInhaleMinNs > 0 &&
+            (s.timestampNs - forcedInhaleMinNs) / 1e9 >= GuidedTuning.INHALE_PLATEAU_S
+        if (plateau || since >= GuidedTuning.FORCED_INHALE_MAX_S) {
+            forcedInhaleEndNs = s.timestampNs
+            enterRecovery(s, events)
+        }
+    }
+
+    private fun enterRecovery(s: SpiroSample, events: MutableList<PromptEvent>) {
+        recoveryEnteredNs = s.timestampNs
+        phase = Phase.Recovery(GuidedTuning.RECOVERY_S)
+        events += PromptEvent.Say(GuidedPromptsDe.RECOVERY)
     }
 
     private fun stepRecovery(s: SpiroSample, events: MutableList<PromptEvent>) {

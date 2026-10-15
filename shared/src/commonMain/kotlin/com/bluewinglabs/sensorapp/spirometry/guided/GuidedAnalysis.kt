@@ -24,6 +24,13 @@ object GuidedAnalysis {
             .coerceAtLeast(0.0)..((exhaleEndNs - t0) / 1e9)
     }
 
+    /** Forced-inhale window (seconds relative to the first sample), small lead like the exhale's. */
+    fun forcedInhaleWindowS(
+        samples: List<SpiroSample>,
+        startNs: Long?,
+        endNs: Long?,
+    ): ClosedFloatingPointRange<Double>? = exhaleWindowS(samples, startNs, endNs)
+
     /** A stored attempt's flow-volume curve, plus whether its volume scale is still uncalibrated. */
     data class StoredCurve(val attemptIndex: Int, val curve: FlowVolumeCurve, val uncalibrated: Boolean)
 
@@ -34,7 +41,11 @@ object GuidedAnalysis {
         val baseline = meta.baselinePressureHpa ?: return null
         val k = meta.calibrationLPerHpa ?: DEFAULT_K_L_PER_HPA
         val curve = runCatching {
-            FlowVolumeCurveBuilder.build(SignalProcessing.toSeries(samples, baseline, k), window)
+            FlowVolumeCurveBuilder.build(
+                SignalProcessing.toSeries(samples, baseline, k),
+                window,
+                forcedInhaleWindowS(samples, meta.forcedInhaleStartNs, meta.forcedInhaleEndNs),
+            )
         }.getOrNull() ?: return null
         return StoredCurve(index, curve, uncalibrated = meta.calibrationId == null)
     }

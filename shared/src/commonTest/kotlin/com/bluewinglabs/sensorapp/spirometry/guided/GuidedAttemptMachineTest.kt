@@ -79,6 +79,33 @@ class GuidedAttemptMachineTest {
     }
 
     @Test
+    fun forcedInhaleAfterBlowIsDetectedAndStored() {
+        val m = machine()
+        val events = feed(
+            m,
+            toInhale().inhale(60.0).forcedExhale().forcedInhale(fromL = 4.0, toL = 0.0).quiet(6.0).build(),
+        )
+        assertTrue(events.contains(PromptEvent.Say(GuidedPromptsDe.FORCED_INHALE)))
+        assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
+        val r = assertNotNull(m.result)
+        val start = assertNotNull(r.forcedInhaleStartNs)
+        assertTrue(start > r.exhaleEndNs!!)
+        assertTrue(assertNotNull(r.forcedInhaleEndNs) > start)
+    }
+
+    @Test
+    fun missingForcedInhaleSkipsToRecoveryWithoutAbort() {
+        val m = machine()
+        // Exhale plateau simply holds: no inhale within the wait timeout.
+        feed(m, toInhale().inhale(60.0).forcedExhale(durationS = 8.0 + GuidedTuning.FORCED_INHALE_WAIT_S + 6.0).build())
+        assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
+        val r = assertNotNull(m.result)
+        assertNotNull(r.exhaleEndNs)
+        assertEquals(null, r.forcedInhaleStartNs)
+        assertEquals(null, r.forcedInhaleEndNs)
+    }
+
+    @Test
     fun exhaleTimeoutRetriesInhaleThenAborts() {
         // Field request 2026-09-29: repeat the step before giving up.
         val m = machine()
@@ -99,8 +126,13 @@ class GuidedAttemptMachineTest {
     @Test
     fun boxOpenedMidExhaleEndsAttemptCleanly() {
         val m = machine()
-        // Blow 2 s, then pressure steps to ambient (box opened).
-        feed(m, toInhale().inhale(60.0).forcedExhale(durationS = 2.0).quiet(3.0).quiet(9.0).build())
+        // Blow 2 s, then pressure steps to ambient (box opened). No forced inhale
+        // follows the exhale end, so P5b waits out its timeout before Recovery.
+        feed(
+            m,
+            toInhale().inhale(60.0).forcedExhale(durationS = 2.0).quiet(3.0)
+                .quiet(9.0 + GuidedTuning.FORCED_INHALE_WAIT_S).build(),
+        )
         assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
         assertNotNull(m.result?.exhaleEndNs)
     }
@@ -265,8 +297,12 @@ class GuidedAttemptMachineTest {
         // ...then the REAL recorded blow, spliced onto the timeline.
         val real = RealBoxTraces.attempt0Exhale(prefix.last().timestampNs + 25_000_000L)
         feed(m, real)
-        // Finish the exhale window (6 s minimum) and recovery with quiet at baseline.
-        feed(m, GuidedTraceBuilder(baselineHpa = base, t0S = real.last().timestampNs / 1e9 + 0.025).quiet(6.5).build())
+        // Finish the exhale window (6 s minimum), the forced-inhale wait and recovery with quiet at baseline.
+        feed(
+            m,
+            GuidedTraceBuilder(baselineHpa = base, t0S = real.last().timestampNs / 1e9 + 0.025)
+                .quiet(6.5 + GuidedTuning.FORCED_INHALE_WAIT_S).build(),
+        )
         assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
         val r = assertNotNull(m.result)
         val windowS = (assertNotNull(r.exhaleEndNs) - assertNotNull(r.exhaleStartNs)) / 1e9

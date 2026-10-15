@@ -101,6 +101,8 @@ class GuidedSessionConductor(
                 guided = true,
                 exhaleStartNs = r.exhaleStartNs,
                 exhaleEndNs = r.exhaleEndNs,
+                forcedInhaleStartNs = r.forcedInhaleStartNs,
+                forcedInhaleEndNs = r.forcedInhaleEndNs,
             ),
         )
         // No detected exhale window (P5 timeout, external abort) -> the manoeuvre never

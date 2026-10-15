@@ -8,15 +8,19 @@ enum class FlowVolumeMarkerKind { PEF, MEF75, MEF50, MEF25, FEV1 }
 data class FlowVolumeMarker(val kind: FlowVolumeMarkerKind, val volumeL: Double, val flowLs: Double)
 
 /**
- * Plot data for one attempt, in the clinical frame: x = volume exhaled since the
- * point of maximal inhalation ([SpiroMetrics.zeroIdx]), y = flow with expiration
- * plotted upward.
+ * Plot data for one attempt. x = volume exhaled since the point of maximal
+ * inhalation ([SpiroMetrics.zeroIdx], ≈ TLC), y = flow with expiration upward.
+ * The chart turns x into lung volume above RV (FVC − x) for the clinical loop.
  *
  * @param expiratory zero point → FVC point (first volume maximum before [SpiroMetrics.endIdx]).
  *   Whatever follows the FVC point loses volume — box leak or re-inhalation, not expiration —
  *   and would fold the limb back over itself, so it is not part of the plot.
- * @param inspiratory the max-inhale leading into the zero point (negative flow,
- *   x from inhale start down to 0); empty when no inhale is visible (lab recordings).
+ * @param inspiratory the forced inspiration RV → TLC recorded right after the blow
+ *   (negative flow, x running from FVC back toward 0), ending at its volume minimum.
+ *   Empty for recordings without a forced-inhale window. Left open as measured: the box
+ *   leaks while it holds the exhaled overpressure (E3), so it rarely lands exactly at 0.
+ * @param fivcL forced inspiratory vital capacity (FVC point → inspiration end), null without limb.
+ * @param pifLs peak inspiratory flow (positive number), null without limb.
  * @param markers PEF, MEF75/50/25 (flow with 75/50/25 % of FVC still in the lungs,
  *   i.e. at 25/50/75 % exhaled) and the FEV1 point; a MEF is missing if the limb
  *   never reaches its volume.
@@ -26,25 +30,26 @@ data class FlowVolumeCurve(
     val inspiratory: List<FlowVolumePoint>,
     val markers: List<FlowVolumeMarker>,
     val metrics: SpiroMetrics,
+    val fivcL: Double? = null,
+    val pifLs: Double? = null,
 ) {
     fun marker(kind: FlowVolumeMarkerKind): FlowVolumeMarker? = markers.firstOrNull { it.kind == kind }
 }
 
 object FlowVolumeCurveBuilder {
-    // Flow below this (L/s) counts as inspiration when walking back from the zero point;
-    // the small positive margin tolerates sensor noise on the inhale plateau.
-    private const val INSPIRATION_FLOW_LS = 0.05
     // An inspiratory limb is only "present" if it reaches this inspiratory flow.
     private const val MIN_INSPIRATORY_PEAK_LS = 0.2
-    private const val MAX_INHALE_LOOKBACK_S = 10.0
-    // Covers the smoothing smear of the onset (window 5 at 40–50 Hz ≈ ±0.05 s) with margin.
-    private const val MAX_ONSET_SKIP_S = 0.2
 
     /**
      * Builds the plot from the same analysis the metrics come from, so curve and
      * printed numbers always agree. Returns null when [ManoeuvreAnalyzer.analyze] does.
+     * [forcedInhaleWindowS] (same time base) delimits the forced inspiration after the blow.
      */
-    fun build(series: FlowVolumeSeries, exhaleWindowS: ClosedFloatingPointRange<Double>?): FlowVolumeCurve? {
+    fun build(
+        series: FlowVolumeSeries,
+        exhaleWindowS: ClosedFloatingPointRange<Double>?,
+        forcedInhaleWindowS: ClosedFloatingPointRange<Double>? = null,
+    ): FlowVolumeCurve? {
         val m = ManoeuvreAnalyzer.analyze(series, exhaleWindowS) ?: return null
         val s = ManoeuvreAnalyzer.rebased(series, m)
 
@@ -70,25 +75,30 @@ object FlowVolumeCurveBuilder {
             }
         }
 
-        return FlowVolumeCurve(expiratory, inspiratoryLimb(s, m.zeroIdx), markers, m)
+        val inspiratory = forcedInhaleWindowS?.let { inspiratoryLimb(s, fvcIdx, it) }.orEmpty()
+        val fivc = inspiratory.takeIf { it.isNotEmpty() }?.let { s.volumeL[fvcIdx] - it.last().volumeL }
+        val pif = inspiratory.takeIf { it.isNotEmpty() }?.let { -it.minOf { p -> p.flowLs } }
+        return FlowVolumeCurve(expiratory, inspiratory, markers, m, fivc, pif)
     }
 
-    /** Walks back from the zero point while the subject was breathing in. */
-    private fun inspiratoryLimb(s: FlowVolumeSeries, zeroIdx: Int): List<FlowVolumePoint> {
-        val earliest = s.timeS[zeroIdx] - MAX_INHALE_LOOKBACK_S
-        var start = zeroIdx
-        // The zero point often sits right at the exhale onset, and the smoothed flow
-        // just before it already contains the steep rise. Step back over that first.
-        val onsetLimit = s.timeS[zeroIdx] - MAX_ONSET_SKIP_S
-        while (start > 0 && s.flowLs[start - 1] >= INSPIRATION_FLOW_LS && s.timeS[start - 1] >= onsetLimit) start--
-        while (start > 0 && s.flowLs[start - 1] < INSPIRATION_FLOW_LS && s.timeS[start - 1] >= earliest) start--
-        // Drop the quiet head (zeroing hold) so the limb starts where inspiration starts.
-        while (start < zeroIdx && s.flowLs[start] > -INSPIRATION_FLOW_LS) start++
-        if (start >= zeroIdx) return emptyList()
+    /**
+     * FVC point → volume minimum inside the forced-inhale window. Starting at the FVC point
+     * keeps the loop continuous across the short pause between blow end and inhale onset.
+     */
+    private fun inspiratoryLimb(
+        s: FlowVolumeSeries,
+        fvcIdx: Int,
+        window: ClosedFloatingPointRange<Double>,
+    ): List<FlowVolumePoint> {
+        val endIdx = s.timeS.indices.lastOrNull { s.timeS[it] <= window.endInclusive } ?: return emptyList()
+        if (endIdx <= fvcIdx) return emptyList()
+        var minIdx = fvcIdx
+        for (i in fvcIdx..endIdx) if (s.volumeL[i] < s.volumeL[minIdx]) minIdx = i
+        if (minIdx == fvcIdx) return emptyList()
         var minFlow = 0.0
-        for (i in start..zeroIdx) if (s.flowLs[i] < minFlow) minFlow = s.flowLs[i]
+        for (i in fvcIdx..minIdx) if (s.flowLs[i] < minFlow) minFlow = s.flowLs[i]
         if (minFlow > -MIN_INSPIRATORY_PEAK_LS) return emptyList()
-        return (start..zeroIdx).map { FlowVolumePoint(s.volumeL[it], s.flowLs[it]) }
+        return (fvcIdx..minIdx).map { FlowVolumePoint(s.volumeL[it], s.flowLs[it]) }
     }
 
     // MEFs are read on the descending limb after PEF (ATS convention), first crossing.

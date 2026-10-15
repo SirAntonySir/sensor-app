@@ -203,6 +203,8 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                         }
                         Text("${(mp.sinceStartS * 10).toInt() / 10.0} s")
                     }
+                    is GuidedAttemptMachine.Phase.ForcedInhale ->
+                        Text(if (mp.sinceStartS > 0.0) "Weiter einatmen, ganz voll!" else "Jetzt kräftig einatmen!")
                     is GuidedAttemptMachine.Phase.Recovery -> {
                         LinearProgressIndicator(
                             progress = {

@@ -32,6 +32,7 @@ object GuidedPromptsDe {
     const val MAX_INHALE = "Jetzt durch das Mundstück so tief einatmen, wie du kannst — ganz voll machen!"
     const val EXHALE = "Jetzt so fest und schnell wie möglich in das Mundstück pusten — und weiterpusten, bis keine Luft mehr kommt!"
     const val EXHALE_MORE = "Weiter pusten! Weiter!"
+    const val FORCED_INHALE = "Und jetzt sofort kräftig und tief wieder einatmen!"
     const val RECOVERY = "Sie können normal weiteratmen."            // §3 P6, verbatim
     const val PAUSE = "Kurze Pause — gleich geht es weiter."
     const val RETRY_INHALE = "Da kam nichts an — noch einmal: tief einatmen und dann fest pusten!"
@@ -78,6 +79,12 @@ object GuidedTuning {
     // plateau criterion on the synthetic full-blow profile (2.5/400), while
     // staying scale-free for real boxes whose peaks are ~40x smaller.
     const val LIVE_PLATEAU_PEAK_FRACTION = 0.006
+    // P5b forced inhale (closes the flow-volume loop). Start = drop from the
+    // end-of-exhale pressure by this share of the attempt's peak — large enough
+    // that the slow box leak (E3) alone does not trigger it within the wait.
+    const val FORCED_INHALE_START_FRACTION = 0.25
+    const val FORCED_INHALE_WAIT_S = 4.0      // no inhale by then -> Recovery, attempt kept
+    const val FORCED_INHALE_MAX_S = 6.0       // hard cap once the inhale started
     const val RECOVERY_S = 5.0                // §3 P6
     const val EXHALE_WINDOW_LEAD_S = 0.5      // analyzer window starts this early
     const val STALL_NOTICE_S = 1.5            // screen shows notice after this w/o samples

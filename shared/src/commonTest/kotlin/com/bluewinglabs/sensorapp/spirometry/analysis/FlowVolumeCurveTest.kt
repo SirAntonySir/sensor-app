@@ -1,5 +1,6 @@
 package com.bluewinglabs.sensorapp.spirometry.analysis
 
+import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -13,12 +14,17 @@ class FlowVolumeCurveTest {
      * Guided-shaped blow: quiet, 1 s inhale to -[inhaleL] below baseline, 0.8 s hold,
      * then the ideal 4 L / 8 L/s blow starting FROM the inhaled level (as in the box).
      */
-    private fun guidedSeries(mutate: (te: Double, v: Double) -> Double = { _, v -> v }) =
+    private fun guidedSeries(
+        forcedInhale: Boolean = false,
+        mutate: (te: Double, v: Double) -> Double = { _, v -> v },
+    ) =
         SignalProcessing.toSeries(
-            SyntheticManoeuvre.pressureTrace(leadInS = blowStartS, totalS = blowStartS + 8.0) { te, v ->
+            SyntheticManoeuvre.pressureTrace(leadInS = blowStartS, totalS = blowStartS + if (forcedInhale) 11.0 else 8.0) { te, v ->
                 val shaped = when {
                     te < -1.8 -> 0.0
                     te < -0.8 -> -inhaleL * (te + 1.8)
+                    // Forced inspiration RV -> TLC: back to the max-inhale level (tau 0.4 s).
+                    forcedInhale && te >= 8.0 -> -inhaleL + v * exp(-(te - 8.0) / 0.4)
                     else -> v - inhaleL
                 }
                 mutate(te, shaped)
@@ -28,6 +34,31 @@ class FlowVolumeCurveTest {
         )
 
     private val window = (blowStartS - 0.5)..(blowStartS + 7.5)
+    private val inhaleWindow = (blowStartS + 7.5)..(blowStartS + 11.0)
+
+    @Test
+    fun forcedInhaleClosesTheLoop() {
+        val c = assertNotNull(FlowVolumeCurveBuilder.build(guidedSeries(forcedInhale = true), window, inhaleWindow))
+        assertTrue(c.inspiratory.isNotEmpty())
+        // Starts where expiration ended (RV) and returns to TLC (exhaled volume 0).
+        assertEquals(c.expiratory.last().volumeL, c.inspiratory.first().volumeL, 1e-9)
+        assertEquals(0.0, c.inspiratory.last().volumeL, 0.05)
+        assertTrue(c.inspiratory.all { it.flowLs < 0.2 }, "inspiration must stay below the axis")
+        assertEquals(c.metrics.fvcL, assertNotNull(c.fivcL), 0.05)
+        // Analytic PIF = 4 L / 0.4 s = 10 L/s; smoothing shaves the spike.
+        assertTrue(assertNotNull(c.pifLs) in 7.0..10.5, "PIF ${c.pifLs}")
+    }
+
+    @Test
+    fun withoutForcedInhaleWindowOnlyExpirationIsPlotted() {
+        // Even with the inhale in the data: legacy recordings have no window, and the
+        // max inhale before the blow is never plotted (it would mislead on the loop axis).
+        val c = assertNotNull(FlowVolumeCurveBuilder.build(guidedSeries(forcedInhale = true), window))
+        assertTrue(c.inspiratory.isEmpty())
+        assertEquals(null, c.fivcL)
+        assertEquals(null, c.pifLs)
+        assertEquals(c.metrics.fvcL, c.expiratory.last().volumeL, 1e-9)
+    }
 
     @Test
     fun windowedFvcIsMeasuredFromMaximalInhalation() {
@@ -68,31 +99,6 @@ class FlowVolumeCurveTest {
             assertTrue(p.volumeL > maxSoFar - 0.01, "limb folds back at ${p.volumeL} L (max $maxSoFar)")
             maxSoFar = maxOf(maxSoFar, p.volumeL)
         }
-    }
-
-    @Test
-    fun inspiratoryLimbCoversTheMaxInhale() {
-        val c = assertNotNull(FlowVolumeCurveBuilder.build(guidedSeries(), window))
-        assertTrue(c.inspiratory.isNotEmpty())
-        // Runs from the pre-inhale level (+0.8 L in the rebased frame) down to the zero point.
-        assertEquals(inhaleL, c.inspiratory.first().volumeL, 0.05)
-        assertEquals(0.0, c.inspiratory.last().volumeL, 1e-9)
-        // Inhale flow is 0.8 L/s; expiration-up convention puts it below the axis.
-        assertEquals(-inhaleL, c.inspiratory.minOf { it.flowLs }, 0.1)
-    }
-
-    @Test
-    fun inspiratoryLimbSurvivesZeroPointAtExhaleOnset() {
-        // Hold drifts down slightly, so the volume minimum (zero point) is the
-        // last sample before the steep blow. The smoothed flow just before it
-        // already contains the rise — the walk back must step over the onset.
-        val series = guidedSeries { te, v -> if (te in -0.8..0.0) v - 0.01 * (te + 0.8) else v }
-        val c = assertNotNull(FlowVolumeCurveBuilder.build(series, window))
-        val z = c.metrics.zeroIdx
-        assertTrue(series.flowLs[z - 1] >= 0.05, "precondition: onset leaks into flow before zero point")
-        assertTrue(c.inspiratory.isNotEmpty(), "inspiratory limb dropped")
-        assertEquals(inhaleL, c.inspiratory.first().volumeL, 0.05)
-        assertEquals(0.0, c.inspiratory.last().volumeL, 1e-9)
     }
 
     @Test

@@ -244,3 +244,5 @@ Two implementation notes:
 - `shared/.../ui/animation/dandelion/Dandelion.kt` — particle system (99 seeds in 6 rings, all configurable via `DandelionConfig`), procedural stem with Bezier curves, end-trigger driving a staggered seed release, color theming via `DandelionPalette`. Read this end-to-end before writing a new animation; it covers every pattern in this guide.
 
 For the engine side of the contract, see `engine/DandelionEngine.kt`, `engine/CandleEngine.kt`, and `engine/WindmillEngine.kt` — all three implement `onVirtualIntensity` (slider input) and `onVirtualBlow` (discrete button input).
+
+Original Claude Design sources (`source.jsx`, `meta.json`, directive vocabulary) for the four shipped animations live in [`animation-sources/`](animation-sources/README.md) — historical reference only; the `.kt` files are the source of truth.

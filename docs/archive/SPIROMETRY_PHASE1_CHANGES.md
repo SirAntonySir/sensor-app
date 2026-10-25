@@ -115,4 +115,4 @@ and for checking against a reference spirometer).
 - `shared/.../spirometry/analysis/` — all the math and quality rules (+ tests
   in `shared/src/commonTest/.../spirometry/`)
 - `androidApp/.../ui/spirometry/SpirometryLabScreen.kt` — the lab screen
-- Plan + full task history: `docs/superpowers/plans/2026-09-16-spirometry-mode-phase1-data-and-analysis.md`
+- Plan + full task history: `docs/archive/2026-09-16-spirometry-mode-phase1-data-and-analysis.md`

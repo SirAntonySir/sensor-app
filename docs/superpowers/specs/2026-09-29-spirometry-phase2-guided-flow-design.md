@@ -4,7 +4,7 @@
 Messung), §4 (Bedienung bei geschlossener Box) and the session rules of §5 of
 `docs/superpowers/specs/2026-09-16-spirometrie-modus-spezifikation.pdf`.
 Builds directly on Phase 1
-(`docs/superpowers/plans/2026-09-16-spirometry-mode-phase1-data-and-analysis.md`).*
+(`docs/archive/2026-09-16-spirometry-mode-phase1-data-and-analysis.md`).*
 
 ## Decisions taken during brainstorming
 

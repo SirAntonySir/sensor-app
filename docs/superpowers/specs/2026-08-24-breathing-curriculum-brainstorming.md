@@ -220,7 +220,7 @@ values need to be tried out"; badge thresholds (3 bronze / 4 silver?? / 5 gold).
 | D-01 | Accept that normal/shoulder/tummy are *instructed labels*, not measured techniques? (T0.1) | OPEN |
 | D-02 | Bind each exercise target to Δpressure / velocity / integral (T0.2) | OPEN |
 | D-03 | Naming + storage for sensor-baseline vs participant-baseline (T0.3) | OPEN |
-| D-04 | Persistence/auth backend approach (Supabase vs local-first) (T0.4) | OPEN |
+| D-04 | Persistence/auth backend approach (Supabase vs local-first) (T0.4) | DECIDED — local-only; Supabase and Ktor were removed (health data stays on-device, DSGVO Art. 9). See `2026-09-29-unified-data-backbone-design.md`. |
 | D-05 | Define the single headline metric + "daily average" per exercise; extend data model for per-breath detail (T0.5) | OPEN |
 | D-06 | Barometer vs BLE mouthpiece as primary input (spike) (T0.6) | OPEN |
 | D-07 | Exact measurements Unit-1 Ex1 must capture (feeds whole chain) (T1.1) | OPEN |

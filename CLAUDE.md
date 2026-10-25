@@ -39,7 +39,7 @@ JDK 21 is required (`jvmTarget = "21"`, `JavaVersion.VERSION_21`). Android `comp
 
 ### Module layout
 
-`settings.gradle.kts` only includes `:shared` and `:androidApp`. All shared code lives directly in `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/` (the per-module split sketched in `docs/IMPLEMENTATION_PLAN.md` Phase 3 was never done).
+`settings.gradle.kts` only includes `:shared` and `:androidApp`. All shared code lives directly in `shared/src/commonMain/kotlin/com/bluewinglabs/sensorapp/` (the per-module split sketched in `docs/archive/IMPLEMENTATION_PLAN.md` Phase 3 was never done).
 
 Active source roots:
 - `shared/src/commonMain` — engines, sensor abstraction, pipeline, models, shared Compose UI
@@ -74,7 +74,7 @@ Each exercise has a self-contained `@Composable` under `shared/.../ui/animation/
 - `endTrigger: Int` — bump to fire a one-shot release/end-of-breath burst (Compose `LaunchedEffect(endTrigger)`). `BreathRigView` increments this on the rising edge into `DandelionStage.FullBlown` (or the equivalent stage for other exercises).
 - `modifier: Modifier`.
 
-Currently shipped: `Dandelion`, `Candle`, `Pinwheel` (drives the Windmill exercise), `FloatBall`. Anything else falls through to a "not yet implemented" placeholder in `BreathRigView`.
+Currently shipped: `Dandelion`, `Candle`, `Pinwheel` (drives the Windmill exercise), `FloatBall`. The `when` in `BreathRigView` is exhaustive over the sealed `AnimationState` (Counting/Timed are no-op branches, handled by the router), so a new subclass fails to compile until it gets a branch.
 
 **Adding an exercise animation:** create `ui/animation/<name>/<Name>.kt` exposing `@Composable fun <Name>(breath: Float, endTrigger: Int, modifier: Modifier = Modifier, ...)`, then add one branch in `BreathRigView.kt` mapping the matching `AnimationState` subclass to it. Map any stage-based end-of-breath signal into an `endTrigger` counter via `LaunchedEffect(state.stage)`. Full step-by-step + patterns to reuse: `docs/ANIMATIONS.md`.
 
@@ -105,4 +105,4 @@ Local files only — there is no network/sync dependency (Supabase and Ktor were
 
 ## Versions & toolchain
 
-`gradle/libs.versions.toml` is the single source of truth. Current pins: Kotlin 2.1.20, AGP 8.9.3, Compose Multiplatform 1.7.3, Coroutines 1.10.1, Koin 4.0.4. The version targets in `docs/IMPLEMENTATION_PLAN.md` (Kotlin 2.3.20, AGP 9.0.0) are aspirational — the catalog is what actually builds.
+`gradle/libs.versions.toml` is the single source of truth. Current pins: Kotlin 2.1.20, AGP 8.9.3, Compose Multiplatform 1.7.3, Coroutines 1.10.1, Koin 4.0.4. The version targets in the archived `docs/archive/IMPLEMENTATION_PLAN.md` (Kotlin 2.3.20, AGP 9.0.0) are aspirational — the catalog is what actually builds.

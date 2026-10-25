@@ -78,7 +78,7 @@ object FlowVolumeCurveBuilder {
                 FlowVolumeMarkerKind.MEF50 to 0.50,
                 FlowVolumeMarkerKind.MEF25 to 0.75,
             ).forEach { (kind, exhaledFraction) ->
-                flowAtExhaledVolume(s, exhaledFraction * m.fvcL, pefIdx, fvcIdx)
+                flowAtExhaledVolume(s, exhaledFraction * m.fvcL, m.zeroIdx, fvcIdx)
                     ?.let { add(FlowVolumeMarker(kind, exhaledFraction * m.fvcL, it)) }
             }
             val tFev1 = m.timeZeroS + 1.0
@@ -113,7 +113,9 @@ object FlowVolumeCurveBuilder {
         return (fvcIdx..minIdx).map { FlowVolumePoint(s.volumeL[it], s.flowLs[it]) }
     }
 
-    // MEFs are read on the descending limb after PEF (ATS convention), first crossing.
+    // Flow at the first crossing of the exhaled volume. On a normal blow PEF comes before 25 %
+    // exhaled, so this lands on the descending limb; on a hesitant blow with a late PEF it still
+    // reads the curve where it is (field data 2026-09-29: a PEF-only search put MEF75 off-curve).
     private fun flowAtExhaledVolume(s: FlowVolumeSeries, target: Double, fromIdx: Int, endIdx: Int): Double? {
         if (s.volumeL[fromIdx] >= target) return s.flowLs[fromIdx]
         for (i in (fromIdx + 1)..endIdx) {

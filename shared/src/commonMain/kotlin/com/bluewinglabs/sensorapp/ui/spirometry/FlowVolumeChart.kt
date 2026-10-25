@@ -80,7 +80,8 @@ fun FlowVolumeChart(traces: List<FlowVolumeTrace>, uncalibrated: Boolean, modifi
                 val yStep = niceStep(points.maxOf { it.flowLs } - minFlow)
                 // Inspiration is usually far smaller than expiration: give it its own,
                 // finer step so the axis ends just below the data instead of a full yStep.
-                val yStepNeg = minOf(yStep, niceStep(-minFlow * 2.5))
+                // ...but at least half a step, or a tiny dip puts "-0,2" on top of "0".
+                val yStepNeg = niceStep(-minFlow * 2.5).coerceIn(yStep / 2, yStep)
                 val xMax = ceil(maxLung / xStep).coerceAtLeast(1.0) * xStep
                 val yMax = ceil(points.maxOf { it.flowLs } / yStep).coerceAtLeast(1.0) * yStep
                 val yMin = floor(minFlow / yStepNeg) * yStepNeg
@@ -160,7 +161,7 @@ fun FlowVolumeChart(traces: List<FlowVolumeTrace>, uncalibrated: Boolean, modifi
                             Offset(c.x - gap - w, c.y - h - 2f),
                             Offset(c.x - gap - w, c.y + 2f),
                         ).map { Rect(it, Size(w, h)) }
-                            .firstOrNull { r -> placed.none { it.overlaps(r) } }
+                            .firstOrNull { r -> r.right <= size.width && r.top >= 0f && placed.none { it.overlaps(r) } }
                             ?: Rect(Offset(c.x + gap, c.y - h - 2f), Size(w, h))
                         placed += slot
                         drawRect(colors.surface.copy(alpha = 0.8f), slot.topLeft, slot.size)
@@ -232,6 +233,6 @@ private fun niceStep(range: Double): Double {
 
 private fun tick(v: Double, step: Double): String {
     if (abs(v) < 1e-9) return "0"
-    if (step >= 1.0) return v.roundToInt().toString()
+    if (step >= 1.0 && step % 1.0 == 0.0) return v.roundToInt().toString()
     return ((v * 10).roundToInt() / 10.0).toString().replace('.', ',')
 }

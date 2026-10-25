@@ -13,7 +13,10 @@ import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 // the point of maximal inhalation (volume minimum between window start and
 // PEF) instead of the zeroing baseline, and FVC / FEF25-75 only look inside
 // the window (the start gesture before it no longer leaks into either).
-const val SPIRO_ANALYSIS_VERSION = 4
+// v5: the zero point is the last inhale before the blow — the volume minimum is
+// searched only back to the nearest inspiratory flow before PEF, so a short
+// exhale + re-inhale before the real blow no longer inflates FVC.
+const val SPIRO_ANALYSIS_VERSION = 5
 const val DEFAULT_K_L_PER_HPA = 0.4
 
 class FlowVolumeSeries(val timeS: DoubleArray, val volumeL: DoubleArray, val flowLs: DoubleArray) {

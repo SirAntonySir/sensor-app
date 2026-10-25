@@ -37,6 +37,9 @@ object ManoeuvreAnalyzer {
     private const val END_SUSTAIN_S = 0.2
     private const val MIN_PEF_LS = 0.5 // below this there was no forced exhale
 
+    // Flow (L/s) below minus this marks inspiration; well above smoothed sensor noise.
+    private const val INSPIRATION_FLOW_LS = 0.2
+
     fun volumeAt(series: FlowVolumeSeries, t: Double): Double {
         val ts = series.timeS
         if (t <= ts.first()) return series.volumeL.first()
@@ -73,10 +76,15 @@ object ManoeuvreAnalyzer {
         // zeroing baseline; measuring from the baseline made FVC systematically low by
         // the inhaled-from-box volume. The volume minimum between window start and PEF
         // is the point of maximal inhalation. Unbounded lab recordings keep the baseline.
+        // v5: only the LAST inhale before the blow counts. Walking back from PEF, the
+        // first clearly inspiratory sample bounds the search, so an earlier exhale +
+        // re-inhale inside the window (field 2026-09-29, double manoeuvre) is skipped.
         var zeroIdx = 0
         if (exhaleWindowS != null) {
-            zeroIdx = lo
-            for (i in lo..pefIdx) if (rawSeries.volumeL[i] < rawSeries.volumeL[zeroIdx]) zeroIdx = i
+            var from = pefIdx
+            while (from > lo && rawSeries.flowLs[from] > -INSPIRATION_FLOW_LS) from--
+            zeroIdx = from
+            for (i in from..pefIdx) if (rawSeries.volumeL[i] < rawSeries.volumeL[zeroIdx]) zeroIdx = i
         }
         val series = rawSeries.rebasedAt(zeroIdx)
 
@@ -104,7 +112,7 @@ object ManoeuvreAnalyzer {
         }
 
         var fvc = 0.0
-        for (i in lo..endIdx) if (series.volumeL[i] > fvc) fvc = series.volumeL[i]
+        for (i in zeroIdx..endIdx) if (series.volumeL[i] > fvc) fvc = series.volumeL[i]
         if (fvc <= 0.0) return null
 
         val fev1 = volumeAt(series, timeZero + 1.0)

@@ -47,6 +47,7 @@ class GuidedAttemptMachine(
     private var blowOnsetNs = -1L
     private var blowPeakHpa = 0.0
     private var readyAnnounced = false
+
     // Timeouts repeat the step (with a retry announcement) before giving up
     // (field request 2026-09-29: idiotensicher, no silent aborts).
     private var stepRetries = 0
@@ -104,8 +105,11 @@ class GuidedAttemptMachine(
 
     fun snapshotResult(): AttemptResult = AttemptResult(
         samples = capture.snapshot(),
-        zeroBaselineHpa = if (zeroBaseline != 0.0) zeroBaseline
-        else capture.snapshot().firstOrNull()?.pressureHpa ?: 0.0,
+        zeroBaselineHpa = if (zeroBaseline != 0.0) {
+            zeroBaseline
+        } else {
+            capture.snapshot().firstOrNull()?.pressureHpa ?: 0.0
+        },
         exhaleStartNs = exhaleStartNs,
         exhaleEndNs = exhaleEndNs,
         peakOverpressureHpa = peakOverpressure,
@@ -200,7 +204,8 @@ class GuidedAttemptMachine(
     private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
         if (earlyBlow(s, events)) return
         if ((s.timestampNs - inhaleEnteredNs) / 1e9 > GuidedTuning.INHALE_WAIT_TIMEOUT_S) {
-            retryInhaleOrAbort(s, events); return
+            retryInhaleOrAbort(s, events)
+            return
         }
         if (s.pressureHpa < inhaleMin - GuidedTuning.INHALE_TOL_FRACTION * refPeak) {
             inhaleMin = s.pressureHpa
@@ -250,8 +255,11 @@ class GuidedAttemptMachine(
                 PromptPolicy.ContinuousCoaching ->
                     // interrupt = false: repeats must not cut off a running announcement
                     // (QUEUE_FLUSH self-stuttering, field session 2026-09-29).
-                    if (exhaleStartNs == null) PromptEvent.Say(GuidedPromptsDe.EXHALE, interrupt = false)
-                    else PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE, interrupt = false)
+                    if (exhaleStartNs == null) {
+                        PromptEvent.Say(GuidedPromptsDe.EXHALE, interrupt = false)
+                    } else {
+                        PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE, interrupt = false)
+                    }
                 PromptPolicy.PausesOnly -> PromptEvent.Tone(ToneKind.Encourage)
             }
         }

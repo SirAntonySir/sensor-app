@@ -35,7 +35,7 @@ object ManoeuvreAnalyzer {
     const val END_FLOW_LS = 0.025
     const val PLATEAU_VOLUME_L = 0.025
     private const val END_SUSTAIN_S = 0.2
-    private const val MIN_PEF_LS = 0.5   // below this there was no forced exhale
+    private const val MIN_PEF_LS = 0.5 // below this there was no forced exhale
 
     fun volumeAt(series: FlowVolumeSeries, t: Double): Double {
         val ts = series.timeS
@@ -51,13 +51,9 @@ object ManoeuvreAnalyzer {
      * [series] rebased to the attempt's volume zero point ([SpiroMetrics.zeroIdx]) — the frame
      * every volume in [SpiroMetrics] is measured in.
      */
-    fun rebased(series: FlowVolumeSeries, metrics: SpiroMetrics): FlowVolumeSeries =
-        series.rebasedAt(metrics.zeroIdx)
+    fun rebased(series: FlowVolumeSeries, metrics: SpiroMetrics): FlowVolumeSeries = series.rebasedAt(metrics.zeroIdx)
 
-    fun analyze(
-        rawSeries: FlowVolumeSeries,
-        exhaleWindowS: ClosedFloatingPointRange<Double>? = null,
-    ): SpiroMetrics? {
+    fun analyze(rawSeries: FlowVolumeSeries, exhaleWindowS: ClosedFloatingPointRange<Double>? = null): SpiroMetrics? {
         val n = rawSeries.timeS.size
         if (n < 10) return null
         val lo = exhaleWindowS?.let { w ->
@@ -101,7 +97,9 @@ object ManoeuvreAnalyzer {
                 if (series.flowLs[i] < END_FLOW_LS) {
                     if (belowSince < 0) belowSince = series.timeS[i]
                     if (series.timeS[i] - belowSince >= END_SUSTAIN_S) endIdx = i
-                } else belowSince = -1.0
+                } else {
+                    belowSince = -1.0
+                }
             }
         }
 

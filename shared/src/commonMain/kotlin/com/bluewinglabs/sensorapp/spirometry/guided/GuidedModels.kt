@@ -33,7 +33,7 @@ object GuidedPromptsDe {
     const val EXHALE = "Jetzt so fest und schnell wie möglich in das Mundstück pusten — und weiterpusten, bis keine Luft mehr kommt!"
     const val EXHALE_MORE = "Weiter pusten! Weiter!"
     const val FORCED_INHALE = "Und jetzt sofort kräftig und tief wieder einatmen!"
-    const val RECOVERY = "Sie können normal weiteratmen."            // §3 P6, verbatim
+    const val RECOVERY = "Sie können normal weiteratmen." // §3 P6, verbatim
     const val PAUSE = "Kurze Pause — gleich geht es weiter."
     const val RETRY_INHALE = "Da kam nichts an — noch einmal: tief einatmen und dann fest pusten!"
     const val UNANALYZABLE = "Der Versuch konnte nicht ausgewertet werden. Bitte wiederholen."
@@ -43,49 +43,57 @@ object GuidedPromptsDe {
 
 /** Tuning constants — expect adjustment after the §10 box experiments. */
 object GuidedTuning {
-    const val REF_PEAK_FALLBACK_HPA = 5.0     // until the first session stores a real peak
-    const val GESTURE_FRACTION = 0.25         // §4: 20–30 % of measurement pressure
-    const val GESTURE_HOLD_S = 2.0            // §4: 2 s sustained overpressure
-    const val GESTURE_DRAIN_PER_S = 0.5       // §4: bar drains gradually (empty in 2 s)
-    const val GESTURE_EMA_TAU_S = 20.0        // slow ambient-tracking baseline
-    const val ZEROING_S = 2.0                 // §3 P2
-    const val ZERO_TOLERANCE_FRACTION = 0.05  // "quiet" = within this fraction of refPeak
-    const val TIDAL_FRACTION = 0.04           // breath-cycle detection threshold
-    const val TIDAL_CYCLES = 3                // §3 P3: 3–4 Atemzüge
-    const val INHALE_DROP_FRACTION = 0.10     // minimum depth below baseline to count
-    const val INHALE_TOL_FRACTION = 0.02      // "still falling" tolerance
-    const val INHALE_PLATEAU_S = 0.4          // §3 P4: Plateau im Signal
-    const val EXHALE_START_FRACTION = 0.10    // overpressure marking exhale onset
-    const val EXHALE_WAIT_TIMEOUT_S = 8.0     // P5 without any exhale -> abort
-    const val INHALE_WAIT_TIMEOUT_S = 15.0   // generous — a deep inhale takes seconds; hitting this means genuinely stuck; mirrors EXHALE_WAIT_TIMEOUT_S so the user is never trapped in the box
+    const val REF_PEAK_FALLBACK_HPA = 5.0 // until the first session stores a real peak
+    const val GESTURE_FRACTION = 0.25 // §4: 20–30 % of measurement pressure
+    const val GESTURE_HOLD_S = 2.0 // §4: 2 s sustained overpressure
+    const val GESTURE_DRAIN_PER_S = 0.5 // §4: bar drains gradually (empty in 2 s)
+    const val GESTURE_EMA_TAU_S = 20.0 // slow ambient-tracking baseline
+    const val ZEROING_S = 2.0 // §3 P2
+    const val ZERO_TOLERANCE_FRACTION = 0.05 // "quiet" = within this fraction of refPeak
+    const val TIDAL_FRACTION = 0.04 // breath-cycle detection threshold
+    const val TIDAL_CYCLES = 3 // §3 P3: 3–4 Atemzüge
+    const val INHALE_DROP_FRACTION = 0.10 // minimum depth below baseline to count
+    const val INHALE_TOL_FRACTION = 0.02 // "still falling" tolerance
+    const val INHALE_PLATEAU_S = 0.4 // §3 P4: Plateau im Signal
+    const val EXHALE_START_FRACTION = 0.10 // overpressure marking exhale onset
+    const val EXHALE_WAIT_TIMEOUT_S = 8.0 // P5 without any exhale -> abort
+    // Generous — a deep inhale takes seconds; hitting this means genuinely stuck.
+    // Mirrors EXHALE_WAIT_TIMEOUT_S so the user is never trapped in the box.
+    const val INHALE_WAIT_TIMEOUT_S = 15.0
+
     // A phase may not exit before its announcement had time to finish, even if
     // the signal condition is already met (field feedback 2026-09-29: fast
     // transitions cut off the running instruction). Data capture is unaffected.
     const val INSTRUCTION_GRACE_S = 3.0
+
     // Sustained overpressure above GESTURE_FRACTION for this long during a calm
     // phase reroutes into ForcedExhale (early blow != abort; field 2026-09-29).
     const val EARLY_EXHALE_HOLD_S = 1.5
+
     // Timeouts repeat the step this many times before the attempt aborts.
     const val STEP_RETRY_MAX = 2
-    const val ENCOURAGE_INTERVAL_S = 1.5      // §3 P5: Ansporn alle 1,5 s
-    const val EXHALE_MAX_S = 12.0             // hard cap; plateau is the normal end
+    const val ENCOURAGE_INTERVAL_S = 1.5 // §3 P5: Ansporn alle 1,5 s
+    const val EXHALE_MAX_S = 12.0 // hard cap; plateau is the normal end
+
     // Earliest the live plateau may end the blow. §5 acceptance needs FET
     // ≥6 s and the offline timeZero sits ~0.1 s after the live start marker,
     // so the window carries a margin (field 2026-09-29: a 6.0 s window
     // yielded FET 5.89 — rejected by a technicality).
     const val LIVE_MIN_EXHALE_S = 6.5
+
     // Trailing-1s pressure gain below this share of the attempt's peak = live
     // plateau. 0.006 makes the live cut coincide with the offline 25 ml
     // plateau criterion on the synthetic full-blow profile (2.5/400), while
     // staying scale-free for real boxes whose peaks are ~40x smaller.
     const val LIVE_PLATEAU_PEAK_FRACTION = 0.006
+
     // P5b forced inhale (closes the flow-volume loop). Start = drop from the
     // end-of-exhale pressure by this share of the attempt's peak — large enough
     // that the slow box leak (E3) alone does not trigger it within the wait.
     const val FORCED_INHALE_START_FRACTION = 0.25
-    const val FORCED_INHALE_WAIT_S = 4.0      // no inhale by then -> Recovery, attempt kept
-    const val FORCED_INHALE_MAX_S = 6.0       // hard cap once the inhale started
-    const val RECOVERY_S = 5.0                // §3 P6
-    const val EXHALE_WINDOW_LEAD_S = 0.5      // analyzer window starts this early
-    const val STALL_NOTICE_S = 1.5            // screen shows notice after this w/o samples
+    const val FORCED_INHALE_WAIT_S = 4.0 // no inhale by then -> Recovery, attempt kept
+    const val FORCED_INHALE_MAX_S = 6.0 // hard cap once the inhale started
+    const val RECOVERY_S = 5.0 // §3 P6
+    const val EXHALE_WINDOW_LEAD_S = 0.5 // analyzer window starts this early
+    const val STALL_NOTICE_S = 1.5 // screen shows notice after this w/o samples
 }

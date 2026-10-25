@@ -120,7 +120,7 @@ class GuidedAttemptMachineTest {
         // Third timeout: retries exhausted -> Aborted.
         feed(m, GuidedTraceBuilder(t0S = t1.last().timestampNs / 1e9 + 16.0 + 0.05).quiet(16.0).build())
         assertEquals(GuidedAttemptMachine.Phase.Aborted, m.phase)
-        assertNotNull(m.result)  // partial samples still available for persistence
+        assertNotNull(m.result) // partial samples still available for persistence
     }
 
     @Test
@@ -170,11 +170,16 @@ class GuidedAttemptMachineTest {
         val exhaleRepeats = preBlowEvents.count { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE }
         assertTrue(exhaleRepeats >= 2, "expected ≥2 EXHALE prompts (entry + ≥1 repeat), got $exhaleRepeats")
         // No EXHALE_MORE before the blow.
-        assertTrue(preBlowEvents.none { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE_MORE },
-            "EXHALE_MORE must not appear before the blow starts")
+        assertTrue(
+            preBlowEvents.none { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE_MORE },
+            "EXHALE_MORE must not appear before the blow starts",
+        )
         // Now blow — EXHALE_MORE should appear after exhaleStartNs is set.
-        val postBlowEvents = feed(m, GuidedTraceBuilder(t0S = preBlow.last().timestampNs / 1e9 + 0.025)
-            .forcedExhale().quiet(6.0).build())
+        val postBlowEvents = feed(
+            m,
+            GuidedTraceBuilder(t0S = preBlow.last().timestampNs / 1e9 + 0.025)
+                .forcedExhale().quiet(6.0).build(),
+        )
         val exhaleMoreCount = postBlowEvents.count { it is PromptEvent.Say && it.textDe == GuidedPromptsDe.EXHALE_MORE }
         assertTrue(exhaleMoreCount >= 1, "expected EXHALE_MORE after blow, got $exhaleMoreCount")
     }
@@ -207,8 +212,11 @@ class GuidedAttemptMachineTest {
         val preamble = toInhale().build()
         feed(m, preamble)
         // Inhale to half the required depth (required = 0.10 * 400 = 40 hPa).
-        feed(m, GuidedTraceBuilder(t0S = preamble.last().timestampNs / 1e9 + 0.025)
-            .inhale(20.0, fallS = 0.5, holdS = 0.1).build())
+        feed(
+            m,
+            GuidedTraceBuilder(t0S = preamble.last().timestampNs / 1e9 + 0.025)
+                .inhale(20.0, fallS = 0.5, holdS = 0.1).build(),
+        )
         val p = assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)
         assertTrue(p.progress in 0.35..0.65, "half-depth inhale should half-fill the bar, got ${'$'}{p.progress}")
     }
@@ -218,14 +226,19 @@ class GuidedAttemptMachineTest {
         // Field 2026-09-29 (sessions 18:22/18:36): users blow early during the
         // calm phases; that is an eager manoeuvre, not an abort wish.
         val m = machine()
-        feed(m, GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
-            .tidal(1, 30.0).overpressure(2.5, 150.0).build())
+        feed(
+            m,
+            GuidedTraceBuilder().quiet(0.5).overpressure(2.5, 120.0).quiet(3.0)
+                .tidal(1, 30.0).overpressure(2.5, 150.0).build(),
+        )
         assertIs<GuidedAttemptMachine.Phase.ForcedExhale>(m.phase)
         val start = assertNotNull(m.exhaleStartNsOrNull, "early blow must mark the exhale start")
         // The start marker must sit near the blow ONSET, not at gesture completion ~1.5 s later.
         val blowOnsetNs = ((0.5 + 2.5 + 3.0 + 4.0) * 1e9).toLong() // segments before the blow
-        assertTrue(start - blowOnsetNs < 500_000_000L,
-            "exhale start ${((start - blowOnsetNs) / 1e6)} ms after blow onset — too late")
+        assertTrue(
+            start - blowOnsetNs < 500_000_000L,
+            "exhale start ${((start - blowOnsetNs) / 1e6)} ms after blow onset — too late",
+        )
     }
 
     @Test
@@ -270,8 +283,10 @@ class GuidedAttemptMachineTest {
         // Three very fast breath cycles: signal condition met after ~2.4 s.
         val t0 = prefix.last().timestampNs / 1e9 + 0.025
         feed(m, GuidedTraceBuilder(t0S = t0).tidal(3, 30.0, periodS = 0.8).build())
-        assertIs<GuidedAttemptMachine.Phase.Tidal>(m.phase,
-            "exit before the 3 s instruction grace must not happen")
+        assertIs<GuidedAttemptMachine.Phase.Tidal>(
+            m.phase,
+            "exit before the 3 s instruction grace must not happen",
+        )
         // After the grace elapses the pending condition releases the phase.
         feed(m, GuidedTraceBuilder(t0S = t0 + 2.4 + 0.025).tidal(1, 30.0, periodS = 0.8).quiet(0.5).build())
         assertIs<GuidedAttemptMachine.Phase.MaxInhale>(m.phase)

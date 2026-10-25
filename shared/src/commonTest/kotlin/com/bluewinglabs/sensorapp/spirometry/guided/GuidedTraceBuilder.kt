@@ -22,7 +22,10 @@ class GuidedTraceBuilder(
 
     private fun segment(durationS: Double, pressureAt: (teS: Double) -> Double) = apply {
         var te = 0.0
-        while (te < durationS) { add(pressureAt(te), te); te += dtS }
+        while (te < durationS) {
+            add(pressureAt(te), te)
+            te += dtS
+        }
     }
 
     fun quiet(durationS: Double) = segment(durationS) { baselineHpa }
@@ -32,10 +35,9 @@ class GuidedTraceBuilder(
     fun tidal(cycles: Int, amplitudeHpa: Double, periodS: Double = 4.0) =
         segment(cycles * periodS) { te -> baselineHpa + amplitudeHpa * sin(2 * PI * te / periodS) }
 
-    fun inhale(depthHpa: Double, fallS: Double = 1.0, holdS: Double = 0.8) =
-        segment(fallS + holdS) { te ->
-            if (te < fallS) baselineHpa - depthHpa * (te / fallS) else baselineHpa - depthHpa
-        }
+    fun inhale(depthHpa: Double, fallS: Double = 1.0, holdS: Double = 0.8) = segment(fallS + holdS) { te ->
+        if (te < fallS) baselineHpa - depthHpa * (te / fallS) else baselineHpa - depthHpa
+    }
 
     /**
      * Forced exhale using the Phase 1 synthetic blow. Default k = 0.01 L/hPa

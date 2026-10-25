@@ -5,33 +5,54 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.bluewinglabs.sensorapp.BuildConfig
 import com.bluewinglabs.sensorapp.sensor.SensorSourceProvider
 import com.bluewinglabs.sensorapp.settings.AndroidAppSettings
 import com.bluewinglabs.sensorapp.spirometry.SpiroSessionService
 import com.bluewinglabs.sensorapp.spirometry.analysis.SessionEvaluator
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
-import com.bluewinglabs.sensorapp.spirometry.guided.*
+import com.bluewinglabs.sensorapp.spirometry.guided.GuidedAnalysis
+import com.bluewinglabs.sensorapp.spirometry.guided.GuidedAttemptMachine
+import com.bluewinglabs.sensorapp.spirometry.guided.GuidedPromptsDe
+import com.bluewinglabs.sensorapp.spirometry.guided.GuidedSessionConductor
+import com.bluewinglabs.sensorapp.spirometry.guided.GuidedTuning
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
-import com.bluewinglabs.sensorapp.ui.spirometry.FlowVolumeChart
-import com.bluewinglabs.sensorapp.ui.spirometry.FlowVolumeTrace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,7 +98,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
             WindowCompat.getInsetsController(it.window, it.window.decorView)
                 .hide(WindowInsetsCompat.Type.systemBars())
         }
-        runCatching { activity?.startLockTask() }  // §4 screen pinning; user may decline
+        runCatching { activity?.startLockTask() } // §4 screen pinning; user may decline
         val source = provider.createForMeasurement(forceMock)
         source.start()
         val job = scope.launch {
@@ -124,7 +145,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) conductor.abortAttempt()  // Review Focus 5
+            if (event == Lifecycle.Event.ON_STOP) conductor.abortAttempt() // Review Focus 5
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -246,8 +267,10 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
             }
             is GuidedSessionConductor.SessionPhase.Complete -> {
                 Text("Sitzung abgeschlossen", style = MaterialTheme.typography.titleLarge)
-                Text("${p.evaluation.acceptableCount} akzeptable Versuche" +
-                    (p.evaluation.bestAttemptIndex?.let { ", bester: Versuch ${it + 1}" } ?: ""))
+                Text(
+                    "${p.evaluation.acceptableCount} akzeptable Versuche" +
+                        (p.evaluation.bestAttemptIndex?.let { ", bester: Versuch ${it + 1}" } ?: ""),
+                )
                 Spacer(Modifier.height(16.dp))
                 AttemptCurves(store, conductor.sessionId, p.outcomes.map { it.index }, p.evaluation.bestAttemptIndex)
                 Spacer(Modifier.height(24.dp))
@@ -257,7 +280,9 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 Text(p.messageDe, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(16.dp))
                 AttemptCurves(
-                    store, conductor.sessionId, p.outcomes.map { it.index },
+                    store,
+                    conductor.sessionId,
+                    p.outcomes.map { it.index },
                     conductor.sessionId?.let { store.session(it)?.bestAttemptIndex },
                 )
                 Spacer(Modifier.height(24.dp))
@@ -269,12 +294,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
 
 /** Flow-volume curves re-derived from the stored raw attempts; [bestIndex] is highlighted. */
 @Composable
-private fun AttemptCurves(
-    store: SpirometrySessionStore,
-    sessionId: String?,
-    indices: List<Int>,
-    bestIndex: Int?,
-) {
+private fun AttemptCurves(store: SpirometrySessionStore, sessionId: String?, indices: List<Int>, bestIndex: Int?) {
     val curves by produceState<List<GuidedAnalysis.StoredCurve>?>(null, sessionId, indices) {
         value = withContext(Dispatchers.IO) {
             sessionId?.let { sid -> indices.mapNotNull { GuidedAnalysis.storedCurve(store, sid, it) } }.orEmpty()

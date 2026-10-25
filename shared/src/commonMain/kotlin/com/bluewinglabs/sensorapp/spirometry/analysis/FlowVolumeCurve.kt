@@ -39,6 +39,7 @@ data class FlowVolumeCurve(
 object FlowVolumeCurveBuilder {
     // An inspiratory limb is only "present" if it reaches this inspiratory flow.
     private const val MIN_INSPIRATORY_PEAK_LS = 0.2
+
     // The plotted expiratory limb starts at the last sample with flow at or below this.
     private const val ONSET_FLOW_LS = 0.05
 

@@ -17,21 +17,23 @@ class FlowVolumeCurveTest {
     private fun guidedSeries(
         forcedInhale: Boolean = false,
         mutate: (te: Double, v: Double) -> Double = { _, v -> v },
-    ) =
-        SignalProcessing.toSeries(
-            SyntheticManoeuvre.pressureTrace(leadInS = blowStartS, totalS = blowStartS + if (forcedInhale) 11.0 else 8.0) { te, v ->
-                val shaped = when {
-                    te < -1.8 -> 0.0
-                    te < -0.8 -> -inhaleL * (te + 1.8)
-                    // Forced inspiration RV -> TLC: back to the max-inhale level (tau 0.4 s).
-                    forcedInhale && te >= 8.0 -> -inhaleL + v * exp(-(te - 8.0) / 0.4)
-                    else -> v - inhaleL
-                }
-                mutate(te, shaped)
-            },
-            baselineHpa = 1000.0,
-            kLPerHpa = 0.01,
-        )
+    ) = SignalProcessing.toSeries(
+        SyntheticManoeuvre.pressureTrace(
+            leadInS = blowStartS,
+            totalS = blowStartS + if (forcedInhale) 11.0 else 8.0,
+        ) { te, v ->
+            val shaped = when {
+                te < -1.8 -> 0.0
+                te < -0.8 -> -inhaleL * (te + 1.8)
+                // Forced inspiration RV -> TLC: back to the max-inhale level (tau 0.4 s).
+                forcedInhale && te >= 8.0 -> -inhaleL + v * exp(-(te - 8.0) / 0.4)
+                else -> v - inhaleL
+            }
+            mutate(te, shaped)
+        },
+        baselineHpa = 1000.0,
+        kLPerHpa = 0.01,
+    )
 
     private val window = (blowStartS - 0.5)..(blowStartS + 7.5)
     private val inhaleWindow = (blowStartS + 7.5)..(blowStartS + 11.0)

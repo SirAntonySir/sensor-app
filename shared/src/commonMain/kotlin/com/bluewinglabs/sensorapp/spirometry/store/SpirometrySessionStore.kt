@@ -7,32 +7,43 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class AttemptMeta(
     val index: Int,
-    val startedAtEpochMs: Long,       // wall clock — spec §2 requires time of day
-    val sensorSource: String,         // "barometer" | "mock"
+    // wall clock — spec §2 requires time of day
+    val startedAtEpochMs: Long,
+    // "barometer" | "mock"
+    val sensorSource: String,
     val deviceModel: String,
     val appVersion: String,
     val analysisVersion: Int,
     val calibrationId: String? = null,
     val calibrationLPerHpa: Double? = null,
-    val baselinePressureHpa: Double? = null,  // doubles as ambient pressure (spec §2 Umgebung)
-    val temperatureC: Double? = null,          // not measurable on-device yet; spec §10 open point
-    val guided: Boolean = false,               // recorded via the Phase 2 guided flow
-    val exhaleStartNs: Long? = null,           // live-detected manoeuvre window (analysis hint only)
+    // doubles as ambient pressure (spec §2 Umgebung)
+    val baselinePressureHpa: Double? = null,
+    // not measurable on-device yet; spec §10 open point
+    val temperatureC: Double? = null,
+    // recorded via the Phase 2 guided flow
+    val guided: Boolean = false,
+    // live-detected manoeuvre window (analysis hint only)
+    val exhaleStartNs: Long? = null,
     val exhaleEndNs: Long? = null,
-    val forcedInhaleStartNs: Long? = null,     // live-detected forced inspiration after the blow
+    // live-detected forced inspiration after the blow
+    val forcedInhaleStartNs: Long? = null,
     val forcedInhaleEndNs: Long? = null,
 )
 
 @Serializable
 data class SessionMeta(
-    val id: String,                    // "session-<epochMs>"
+    // "session-<epochMs>"
+    val id: String,
     val startedAtEpochMs: Long,
     val attemptCount: Int = 0,
     val bestAttemptIndex: Int? = null,
 )
 
 class SpirometrySessionStore(private val io: SpiroFileIo) {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     fun startSession(startedAtEpochMs: Long): SessionMeta {
         val meta = SessionMeta(id = "session-$startedAtEpochMs", startedAtEpochMs = startedAtEpochMs)
@@ -48,29 +59,25 @@ class SpirometrySessionStore(private val io: SpiroFileIo) {
         }
     }
 
-    fun session(sessionId: String): SessionMeta? =
-        io.readText("$sessionId/session.json")?.let {
-            runCatching { json.decodeFromString(SessionMeta.serializer(), it) }.getOrNull()
-        }
+    fun session(sessionId: String): SessionMeta? = io.readText("$sessionId/session.json")?.let {
+        runCatching { json.decodeFromString(SessionMeta.serializer(), it) }.getOrNull()
+    }
 
     fun updateSession(meta: SessionMeta) {
         io.writeText("${meta.id}/session.json", json.encodeToString(SessionMeta.serializer(), meta))
     }
 
-    fun sessions(): List<SessionMeta> =
-        io.list("").filter { it.startsWith("session-") }
-            .mapNotNull { session(it) }
-            .sortedByDescending { it.startedAtEpochMs }
+    fun sessions(): List<SessionMeta> = io.list("").filter { it.startsWith("session-") }
+        .mapNotNull { session(it) }
+        .sortedByDescending { it.startedAtEpochMs }
 
-    fun attemptMeta(sessionId: String, index: Int): AttemptMeta? =
-        io.readText("$sessionId/attempt-$index.meta.json")
-            ?.let { json.decodeFromString(AttemptMeta.serializer(), it) }
+    fun attemptMeta(sessionId: String, index: Int): AttemptMeta? = io.readText("$sessionId/attempt-$index.meta.json")
+        ?.let { json.decodeFromString(AttemptMeta.serializer(), it) }
 
     fun attemptSamples(sessionId: String, index: Int): List<SpiroSample> =
         io.readText("$sessionId/attempt-$index.csv")?.let(SpiroCsv::decode) ?: emptyList()
 
-    fun attemptCsvPath(sessionId: String, index: Int): String =
-        io.absolutePath("$sessionId/attempt-$index.csv")
+    fun attemptCsvPath(sessionId: String, index: Int): String = io.absolutePath("$sessionId/attempt-$index.csv")
 
     fun delete(sessionId: String) = io.delete(sessionId)
 }

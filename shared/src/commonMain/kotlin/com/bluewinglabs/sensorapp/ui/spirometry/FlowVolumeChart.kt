@@ -54,11 +54,7 @@ data class FlowVolumeTrace(val curve: FlowVolumeCurve, val label: String, val hi
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FlowVolumeChart(
-    traces: List<FlowVolumeTrace>,
-    uncalibrated: Boolean,
-    modifier: Modifier = Modifier,
-) {
+fun FlowVolumeChart(traces: List<FlowVolumeTrace>, uncalibrated: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val highlight = colors.primary
     val muted = colors.outline
@@ -93,6 +89,7 @@ fun FlowVolumeChart(
                 val right = size.width - 12.dp.toPx()
                 val top = 20.dp.toPx()
                 val bottom = size.height - 34.dp.toPx()
+
                 // Lung volume -> pixel: xMax on the left, 0 (RV) on the right.
                 fun px(lungL: Double) = (left + ((xMax - lungL) / xMax) * (right - left)).toFloat()
                 fun py(f: Double) = (bottom - (f - yMin) / (yMax - yMin) * (bottom - top)).toFloat()
@@ -111,9 +108,15 @@ fun FlowVolumeChart(
                     drawText(t, topLeft = Offset(left - t.size.width - 4.dp.toPx(), py(y) - t.size.height / 2f))
                 }
                 var y = 0.0
-                while (y <= yMax + 1e-9) { yTick(y, yStep); y += yStep }
+                while (y <= yMax + 1e-9) {
+                    yTick(y, yStep)
+                    y += yStep
+                }
                 y = -yStepNeg
-                while (y >= yMin - 1e-9) { yTick(y, yStepNeg); y -= yStepNeg }
+                while (y >= yMin - 1e-9) {
+                    yTick(y, yStepNeg)
+                    y -= yStepNeg
+                }
                 // Flow zero line and the flow axis on the left.
                 drawLine(axis, Offset(left, py(0.0)), Offset(right, py(0.0)), 2f)
                 drawLine(axis, Offset(left, top), Offset(left, bottom), 2f)
@@ -137,7 +140,10 @@ fun FlowVolumeChart(
                         if (mk.kind == FlowVolumeMarkerKind.FEV1) {
                             // FEV1 is a volume: dashed drop line to the volume axis.
                             drawLine(
-                                highlight, c, Offset(c.x, py(0.0)), 1.5.dp.toPx(),
+                                highlight,
+                                c,
+                                Offset(c.x, py(0.0)),
+                                1.5.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
                             )
                         }

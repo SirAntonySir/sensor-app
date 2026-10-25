@@ -54,6 +54,7 @@ class GuidedSessionConductor(
     private var machine: GuidedAttemptMachine? = null
     private val outcomes = mutableListOf<AttemptOutcome>()
     private var sessionBestPeakHpa = 0.0
+
     // Recreated per pause so it always uses the current reference peak (a stale
     // low fallback threshold would let normal breathing falsely stop the session).
     private var pauseAbortGesture: StartGestureDetector? = null
@@ -88,7 +89,8 @@ class GuidedSessionConductor(
         val sid = sessionId ?: store.startSession(nowEpochMs()).id.also { sessionId = it }
         val index = outcomes.size
         store.appendAttempt(
-            sid, r.samples,
+            sid,
+            r.samples,
             AttemptMeta(
                 index = index,
                 startedAtEpochMs = nowEpochMs(),
@@ -109,12 +111,16 @@ class GuidedSessionConductor(
         // happened; do NOT analyze unbounded, or the start-gesture blow masquerades as a
         // tiny manoeuvre and phantom metrics reach the SessionEvaluator.
         val window = GuidedAnalysis.exhaleWindowS(r.samples, r.exhaleStartNs, r.exhaleEndNs)
-        val analyzed = if (window == null) null else runCatching {
-            val series = SignalProcessing.toSeries(r.samples, r.zeroBaselineHpa)
-            ManoeuvreAnalyzer.analyze(series, window)?.let { m ->
-                m to QualityChecker.check(series, m, sessionBestPef(), skipLeakCheck = true)
-            }
-        }.getOrNull()
+        val analyzed = if (window == null) {
+            null
+        } else {
+            runCatching {
+                val series = SignalProcessing.toSeries(r.samples, r.zeroBaselineHpa)
+                ManoeuvreAnalyzer.analyze(series, window)?.let { m ->
+                    m to QualityChecker.check(series, m, sessionBestPef(), skipLeakCheck = true)
+                }
+            }.getOrNull()
+        }
         outcomes += AttemptOutcome(index, analyzed?.first, analyzed?.second)
         if (analyzed?.second?.acceptable == true) {
             // Report the session's running best peak so the platform stores it; the callback is
@@ -140,8 +146,7 @@ class GuidedSessionConductor(
         )
     }
 
-    private fun sessionBestPef(): Double? =
-        outcomes.mapNotNull { it.metrics?.pefLs }.maxOrNull()
+    private fun sessionBestPef(): Double? = outcomes.mapNotNull { it.metrics?.pefLs }.maxOrNull()
 
     private fun evaluate(): SessionEvaluation {
         val analyzable = outcomes.filter { it.metrics != null && it.quality != null }

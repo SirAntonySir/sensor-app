@@ -36,7 +36,10 @@ object SignalProcessing {
             var sum = 0.0
             var n = 0
             for (j in (i - half)..(i + half)) {
-                if (j in values.indices) { sum += values[j]; n++ }
+                if (j in values.indices) {
+                    sum += values[j]
+                    n++
+                }
             }
             sum / n
         }

@@ -6,7 +6,7 @@ package com.bluewinglabs.sensorapp.sensor
  * Lets UI/DI decide between a real hardware barometer and the [MockSensorSource]
  * without knowing platform details:
  * - Android: backed by SensorManager (Sensor.TYPE_PRESSURE).
- * - iOS: not yet wired (still TODO).
+ * - iOS: backed by CoreMotion CMAltimeter (`IosSensorSourceProvider`).
  */
 interface SensorSourceProvider {
     /** True when the device exposes a usable pressure sensor. */

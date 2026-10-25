@@ -1,16 +1,11 @@
 package com.bluewinglabs.sensorapp.ui.animation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.bluewinglabs.sensorapp.engine.AnimationState
 import com.bluewinglabs.sensorapp.engine.DandelionStage
@@ -85,17 +80,8 @@ fun BreathRigView(state: AnimationState, modifier: Modifier = Modifier) {
                 modifier = modifier,
             )
         }
-        else -> NoRigPlaceholder(modifier)
-    }
-}
-
-@Composable
-private fun NoRigPlaceholder(modifier: Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = "Animation not yet implemented",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Timer-based exercises are rendered by ExerciseAnimationRouter and
+        // never routed here.
+        is AnimationState.CountingBreaths, is AnimationState.TimedBreaths -> Unit
     }
 }

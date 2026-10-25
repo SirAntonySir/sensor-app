@@ -20,3 +20,5 @@
 xcuserdata/
 DerivedData/
 .env
+.obsidian/
+.kotlin/

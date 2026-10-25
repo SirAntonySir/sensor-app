@@ -4,7 +4,7 @@
 #   make build              # build everything (shared framework + both apps)
 #   make run-android        # install + launch on connected Android device/emulator
 #   make run-ios            # build + install + launch on booted iOS simulator
-#   make test               # shared multiplatform tests
+#   make test               # shared tests (same tasks as CI)
 #   make clean              # gradle clean + drop iOS build artifacts
 #
 # See `make help` for the full list.
@@ -39,8 +39,12 @@ shared-ios: ## Build the iOS simulator framework (arm64)
 	$(GRADLE) :shared:linkDebugFrameworkIosSimulatorArm64
 
 .PHONY: test
-test: ## Run shared multiplatform tests
-	$(GRADLE) :shared:allTests
+test: ## Run shared tests (same tasks as CI: Android unit, desktop JVM, iOS simulator)
+	$(GRADLE) :shared:testDebugUnitTest :shared:desktopTest :shared:iosSimulatorArm64Test
+
+.PHONY: bake-icons
+bake-icons: ## Re-render prebaked exercise icons (Android drawables + iOS imagesets)
+	$(GRADLE) :shared:bakeExerciseIcons
 
 .PHONY: lint
 lint: ## ktlint check (new violations only; see config/ktlint/baseline.xml)

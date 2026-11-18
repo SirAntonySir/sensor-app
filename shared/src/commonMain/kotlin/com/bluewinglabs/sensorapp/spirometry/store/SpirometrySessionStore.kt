@@ -1,5 +1,7 @@
 package com.bluewinglabs.sensorapp.spirometry.store
 
+import com.bluewinglabs.sensorapp.spirometry.analysis.LeakFit
+import com.bluewinglabs.sensorapp.spirometry.analysis.LeakModel
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -31,12 +33,31 @@ data class AttemptMeta(
 )
 
 @Serializable
+enum class BoxCheckStatus { Ok, Leaky, PoorFit, NoBlow }
+
+@Serializable
+data class BoxCheckMeta(
+    val status: BoxCheckStatus,
+    val baselineHpa: Double,
+    val tauS: Double? = null,
+    val r2: Double? = null,
+)
+
+/** Leak time constant to correct with, or null when the box check does not justify a correction. */
+fun BoxCheckMeta.correctionTauS(): Double? {
+    if (status != BoxCheckStatus.Ok || tauS == null || r2 == null) return null
+    return tauS.takeIf { LeakModel.usable(LeakFit(tauS, r2)) }
+}
+
+@Serializable
 data class SessionMeta(
     // "session-<epochMs>"
     val id: String,
     val startedAtEpochMs: Long,
     val attemptCount: Int = 0,
     val bestAttemptIndex: Int? = null,
+    val boxCheck: BoxCheckMeta? = null,
+    val acceptedCount: Int = 0,
 )
 
 class SpirometrySessionStore(private val io: SpiroFileIo) {
@@ -58,6 +79,16 @@ class SpirometrySessionStore(private val io: SpiroFileIo) {
             updateSession(s.copy(attemptCount = maxOf(s.attemptCount, meta.index + 1)))
         }
     }
+
+    fun saveBoxCheck(sessionId: String, samples: List<SpiroSample>, meta: BoxCheckMeta) {
+        io.writeText("$sessionId/boxcheck.csv", SpiroCsv.encode(samples))
+        session(sessionId)?.let { updateSession(it.copy(boxCheck = meta)) }
+    }
+
+    fun boxCheckSamples(sessionId: String): List<SpiroSample> =
+        io.readText("$sessionId/boxcheck.csv")?.let(SpiroCsv::decode) ?: emptyList()
+
+    fun sessionDirPath(sessionId: String): String = io.absolutePath(sessionId)
 
     fun session(sessionId: String): SessionMeta? = io.readText("$sessionId/session.json")?.let {
         runCatching { json.decodeFromString(SessionMeta.serializer(), it) }.getOrNull()

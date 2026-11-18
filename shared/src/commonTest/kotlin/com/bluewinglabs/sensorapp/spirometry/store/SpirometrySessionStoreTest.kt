@@ -69,4 +69,31 @@ class SpirometrySessionStoreTest {
         assertEquals(listOf("session-2000"), store.sessions().map { it.id })
         assertNull(store.session("session-1000"))
     }
+
+    @Test
+    fun saveBoxCheckRoundTrips() {
+        val store = SpirometrySessionStore(FakeSpiroFileIo())
+        val s = store.startSession(1000L)
+        val bc = BoxCheckMeta(BoxCheckStatus.Ok, baselineHpa = 1000.0, tauS = 6.0, r2 = 0.99)
+        store.saveBoxCheck(s.id, samples, bc)
+        assertEquals(bc, store.session(s.id)?.boxCheck)
+        assertEquals(samples, store.boxCheckSamples(s.id))
+        assertEquals("/fake/${s.id}", store.sessionDirPath(s.id))
+    }
+
+    @Test
+    fun legacySessionJsonWithoutBoxCheckDecodes() {
+        val io = FakeSpiroFileIo()
+        io.files["session-1/session.json"] = """{"id":"session-1","startedAtEpochMs":1}"""
+        val s = SpirometrySessionStore(io).session("session-1")
+        assertNull(s?.boxCheck)
+        assertEquals(0, s?.acceptedCount)
+    }
+
+    @Test
+    fun correctionTauOnlyForOkStatus() {
+        assertNull(BoxCheckMeta(BoxCheckStatus.Leaky, 1000.0, 6.0, 0.99).correctionTauS())
+        assertEquals(6.0, BoxCheckMeta(BoxCheckStatus.Ok, 1000.0, 6.0, 0.99).correctionTauS())
+        assertNull(BoxCheckMeta(BoxCheckStatus.Ok, 1000.0).correctionTauS())
+    }
 }

@@ -1,6 +1,7 @@
 package com.bluewinglabs.sensorapp.settings
 
 import android.content.Context
+import com.bluewinglabs.sensorapp.spirometry.guided.CalibrationSetting
 import com.bluewinglabs.sensorapp.spirometry.guided.PromptPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +45,34 @@ class AndroidAppSettings(context: Context) {
         _spiroReferencePeakHpa.value = value
     }
 
+    private val _spiroCalibration = MutableStateFlow(
+        run {
+            val id = prefs.getString(KEY_SPIRO_CAL_ID, null)
+            val k = prefs.getString(KEY_SPIRO_CAL_K, null)?.toDoubleOrNull()
+            if (id != null && k != null && k > 0.0) CalibrationSetting(id, k) else null
+        },
+    )
+
+    /** Developer litre factor (L/hPa) applied to attempts without their own calibration. */
+    val spiroCalibration: StateFlow<CalibrationSetting?> = _spiroCalibration.asStateFlow()
+
+    fun setSpiroCalibration(value: CalibrationSetting?) {
+        prefs.edit().apply {
+            if (value == null) {
+                remove(KEY_SPIRO_CAL_ID)
+                remove(KEY_SPIRO_CAL_K)
+            } else {
+                putString(KEY_SPIRO_CAL_ID, value.id)
+                putString(KEY_SPIRO_CAL_K, value.kLPerHpa.toString())
+            }
+        }.apply()
+        _spiroCalibration.value = value
+    }
+
     private companion object {
+        const val KEY_SPIRO_CAL_ID = "spiro_cal_id"
+        const val KEY_SPIRO_CAL_K = "spiro_cal_k"
+
         const val KEY_FORCE_MOCK = "force_mock_sensor"
         const val KEY_PROMPT_POLICY = "spiro_prompt_policy"
         const val KEY_SPIRO_REF_PEAK = "spiro_reference_peak_hpa"

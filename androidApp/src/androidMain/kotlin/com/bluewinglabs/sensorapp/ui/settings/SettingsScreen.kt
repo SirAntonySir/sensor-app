@@ -18,13 +18,19 @@ import androidx.core.content.FileProvider
 import com.bluewinglabs.sensorapp.BuildConfig
 import com.bluewinglabs.sensorapp.sensor.SensorLogger
 import com.bluewinglabs.sensorapp.settings.AndroidAppSettings
+import com.bluewinglabs.sensorapp.spirometry.guided.CalibrationSetting
 import com.bluewinglabs.sensorapp.spirometry.guided.PromptPolicy
 import org.koin.compose.koinInject
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit, onOpenSpiroLab: () -> Unit = {}, onOpenSpiroGuided: () -> Unit = {}) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenSensorDebug: () -> Unit,
+    onOpenSpiroLab: () -> Unit = {},
+    onOpenSpiroGuided: () -> Unit = {},
+) {
     val context = LocalContext.current
     val logger = koinInject<SensorLogger>()
     val settings = koinInject<AndroidAppSettings>()
@@ -70,7 +76,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit, onOpenSpir
             }
 
             OutlinedButton(
-                onClick = { logger.clear(); logSize = logger.sizeBytes() },
+                onClick = {
+                    logger.clear()
+                    logSize = logger.sizeBytes()
+                },
                 enabled = logSize > 0,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -166,7 +175,69 @@ fun SettingsScreen(onBack: () -> Unit, onOpenSensorDebug: () -> Unit, onOpenSpir
                         },
                     )
                 }
+                LitreFactorSetting(settings)
             }
+        }
+    }
+}
+
+@Composable
+private fun LitreFactorSetting(settings: AndroidAppSettings) {
+    val current by settings.spiroCalibration.collectAsState()
+    var idText by remember(current) { mutableStateOf(current?.id ?: "") }
+    var kText by remember(current) { mutableStateOf(current?.kLPerHpa?.toString() ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Liter-Faktor (L/hPa)")
+        Text(
+            "Gilt für Versuche ohne eigene Kalibrierung",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = idText,
+            onValueChange = {
+                idText = it
+                error = null
+            },
+            label = { Text("Kennung") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = kText,
+            onValueChange = {
+                kText = it
+                error = null
+            },
+            label = { Text("Faktor (L/hPa)") },
+            singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val k = kText.trim().replace(',', '.').toDoubleOrNull()
+                val id = idText.trim()
+                when {
+                    k == null || !k.isFinite() || k <= 0.0 -> error = "Faktor muss eine Zahl größer 0 sein"
+                    id.isEmpty() -> error = "Kennung fehlt"
+                    else -> {
+                        error = null
+                        settings.setSpiroCalibration(CalibrationSetting(id, k))
+                    }
+                }
+            }) { Text("Speichern") }
+            OutlinedButton(
+                onClick = {
+                    error = null
+                    settings.setSpiroCalibration(null)
+                    idText = ""
+                    kText = ""
+                },
+                enabled = current != null,
+            ) { Text("Entfernen") }
         }
     }
 }

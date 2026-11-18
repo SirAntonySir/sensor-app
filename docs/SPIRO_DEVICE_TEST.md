@@ -73,7 +73,7 @@ The phase announcements are spoken (TTS); tones and a haptic confirm accompany t
 ### Interruptions and stops
 
 - A call, going to the background or leaving the app ends the session as
-  "Messung unterbrochen." (spoken only if the app is still in the foreground). An attempt
+  "Messung unterbrochen." (shown on screen only, never spoken). An attempt
   in progress is saved; there is no resume.
 - "Sitzung abgebrochen." is the user-initiated stop.
 - Both end on a "Fertig" screen with the message.
@@ -118,7 +118,7 @@ Session flow (box closed, hands off the phone)
 - [ ] After the closing announcement the screen is unpinned, the status bar is visible,
   "Fertig" and Back work.
 - [ ] Background the app during the box check and during an attempt: no crash; returning
-  shows "Messung unterbrochen."; an interrupted attempt appears in the session.
+  shows "Messung unterbrochen." on screen (not spoken); an interrupted attempt appears in the session.
 - [ ] A leaky box (lid ajar) yields "Die Box verliert schnell Luft. ..." and the session
   still completes; a tight box yields "Die Box ist dicht genug."
 

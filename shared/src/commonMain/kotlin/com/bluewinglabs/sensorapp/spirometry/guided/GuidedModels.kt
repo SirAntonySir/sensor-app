@@ -45,6 +45,11 @@ object GuidedPromptsDe {
     const val BOX_CHECK_LEAKY =
         "Die Box verliert schnell Luft. Deckel und Mundstück prüfen. Die Messung läuft trotzdem weiter."
     const val BOX_CHECK_FAILED = "Box-Check nicht gelungen — die Messung läuft ohne Leck-Korrektur weiter."
+    const val SESSION_DONE = "Messung beendet. Du kannst die Box jetzt öffnen."
+
+    /** Spoken attempt verdict; [reasonDe] is the first feedback line of a rejected attempt. */
+    fun attemptResult(index: Int, acceptable: Boolean, reasonDe: String?): String =
+        if (acceptable) "Versuch ${index + 1} akzeptabel." else "Versuch ${index + 1} verworfen: $reasonDe"
 }
 
 /** Tuning constants — expect adjustment after the §10 box experiments. */
@@ -60,6 +65,7 @@ object GuidedTuning {
     const val LEAK_HOLD_S = 3.0 // box-check hold duration
     const val BOX_CHECK_BLOW_TIMEOUT_S = 15.0 // no start gesture by then -> box check skipped
     const val BOX_CHECK_ZERO_TIMEOUT_S = 10.0 // zeroing never settled (breathing/noise) -> box check skipped
+    const val FEEDBACK_ADVANCE_S = 8.0 // Feedback auto-advances after this much sample time
     const val ZEROING_S = 2.0 // §3 P2
     const val ZERO_TOLERANCE_FRACTION = 0.05 // "quiet" = within this fraction of refPeak
     const val TIDAL_FRACTION = 0.04 // breath-cycle detection threshold

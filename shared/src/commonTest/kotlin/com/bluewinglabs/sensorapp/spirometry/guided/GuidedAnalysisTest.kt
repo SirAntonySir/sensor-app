@@ -15,8 +15,10 @@ class GuidedAnalysisTest {
     fun storedAttemptReproducesLiveMetricsAsCurve() {
         val io = FakeSpiroFileIo()
         val c = conductorTest.conductor(io)
-        c.confirmPreparation()
-        conductorTest.feed(c, conductorTest.happyAttemptTrace())
+        // Leaky box -> no leak correction, so live and stored analysis share the v5 path.
+        val t0 = conductorTest.startSession(c, tauS = 1.5)
+        assertNull(c.leakTauS)
+        conductorTest.feed(c, conductorTest.happyAttemptTrace(t0))
         val live = assertNotNull(assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase).metrics)
 
         val stored = assertNotNull(GuidedAnalysis.storedCurve(SpirometrySessionStore(io), c.sessionId!!, 0))
@@ -30,9 +32,9 @@ class GuidedAnalysisTest {
     fun storedForcedInhaleWindowYieldsInspiratoryLimb() {
         val io = FakeSpiroFileIo()
         val c = conductorTest.conductor(io)
-        c.confirmPreparation()
+        val t0 = conductorTest.startSession(c)
         // Real-box scale: 4 L blow at k = 0.4, then breathe the box back in.
-        val trace = GuidedTraceBuilder()
+        val trace = GuidedTraceBuilder(t0S = t0)
             .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
             .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpa = 0.4)
             .forcedInhale(fromL = 4.0, toL = 0.0, kLPerHpa = 0.4).quiet(6.0)

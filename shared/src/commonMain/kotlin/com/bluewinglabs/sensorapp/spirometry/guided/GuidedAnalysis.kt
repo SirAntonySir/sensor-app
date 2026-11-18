@@ -7,6 +7,9 @@ import com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessing
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 
+/** Volume scale of a guided session; [id] names the calibration it came from (null id = uncalibrated). */
+data class CalibrationSetting(val id: String, val kLPerHpa: Double)
+
 /** Re-derives guided-attempt analyses from stored raw data (re-runnable after version bumps). */
 object GuidedAnalysis {
     /**

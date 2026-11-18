@@ -13,8 +13,14 @@ import com.bluewinglabs.sensorapp.spirometry.analysis.feedbackDe
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import com.bluewinglabs.sensorapp.spirometry.store.AttemptMeta
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.spirometry.store.correctionTauS
+import kotlin.math.ceil
 
-/** Conducts a full §5 session above per-attempt machines. Sample-driven like the machine. */
+/**
+ * Conducts a full §5 session above per-attempt machines. Sample-driven like the machine.
+ * Hands-free after [confirmPreparation]: box check, attempts, spoken feedback, auto-advance
+ * and the closing announcement all run off samples; no further tap is needed.
+ */
 class GuidedSessionConductor(
     private val store: SpirometrySessionStore,
     private val policy: PromptPolicy,
@@ -24,11 +30,13 @@ class GuidedSessionConductor(
     private val appVersion: String,
     private var referencePeakHpa: Double? = null,
     private val onReferencePeak: (Double) -> Unit = {},
+    private val calibration: CalibrationSetting? = null,
 ) {
     data class AttemptOutcome(val index: Int, val metrics: SpiroMetrics?, val quality: AttemptQuality?)
 
     sealed interface SessionPhase {
         data object Preparation : SessionPhase
+        data class BoxCheck(val phase: BoxCheckMachine.Phase, val instructionDe: String) : SessionPhase
         data class InAttempt(
             val attemptIndex: Int,
             val phase: GuidedAttemptMachine.Phase,
@@ -40,6 +48,7 @@ class GuidedSessionConductor(
             val quality: AttemptQuality?,
             val feedbackDe: List<String>,
             val evaluation: SessionEvaluation,
+            val autoAdvanceInS: Int,
         ) : SessionPhase
         data class Pause(val remainingS: Int) : SessionPhase
         data class Complete(val evaluation: SessionEvaluation, val outcomes: List<AttemptOutcome>) : SessionPhase
@@ -50,6 +59,19 @@ class GuidedSessionConductor(
         private set
     var sessionId: String? = null
         private set
+
+    /** Leak time constant from this session's box check; null = analyse uncorrected. */
+    var leakTauS: Double? = null
+        private set
+
+    private val kLPerHpa = calibration?.kLPerHpa ?: DEFAULT_K_L_PER_HPA
+    private var boxCheck: BoxCheckMachine? = null
+
+    // Events raised outside a sample step (phase changes, finishAttempt, taps) are
+    // delivered with the next onSample return so they always reach the prompt player.
+    private val pending = mutableListOf<PromptEvent>()
+    private var closingAnnounced = false
+    private var feedbackStartNs = -1L
 
     private var machine: GuidedAttemptMachine? = null
     private val outcomes = mutableListOf<AttemptOutcome>()
@@ -62,7 +84,12 @@ class GuidedSessionConductor(
     private var pauseAnnounced = false
 
     fun confirmPreparation() {
-        if (phase is SessionPhase.Preparation) startAttempt()
+        if (phase !is SessionPhase.Preparation) return
+        sessionId = store.startSession(nowEpochMs()).id
+        val bc = BoxCheckMachine(referencePeakHpa)
+        boxCheck = bc
+        phase = SessionPhase.BoxCheck(bc.phase, bc.instructionDe)
+        pending += PromptEvent.Say(GuidedPromptsDe.ZEROING)
     }
 
     private fun startAttempt() {
@@ -70,23 +97,58 @@ class GuidedSessionConductor(
         phase = SessionPhase.InAttempt(outcomes.size, GuidedAttemptMachine.Phase.Ready(0.0), GuidedPromptsDe.READY)
     }
 
-    fun onSample(s: SpiroSample): List<PromptEvent> = when (phase) {
-        is SessionPhase.InAttempt -> {
-            val m = machine ?: return emptyList()
-            val events = m.onSample(s)
-            when (m.phase) {
-                GuidedAttemptMachine.Phase.Done, GuidedAttemptMachine.Phase.Aborted ->
-                    phase = finishAttempt(m.result ?: m.snapshotResult())
-                else -> phase = SessionPhase.InAttempt(outcomes.size, m.phase, m.instructionDe)
+    fun onSample(s: SpiroSample): List<PromptEvent> {
+        val events = drainPending()
+        when (phase) {
+            is SessionPhase.BoxCheck -> events += stepBoxCheck(s)
+            is SessionPhase.InAttempt -> {
+                val m = machine ?: return events
+                events += m.onSample(s)
+                when (m.phase) {
+                    GuidedAttemptMachine.Phase.Done, GuidedAttemptMachine.Phase.Aborted ->
+                        phase = finishAttempt(m.result ?: m.snapshotResult())
+                    else -> phase = SessionPhase.InAttempt(outcomes.size, m.phase, m.instructionDe)
+                }
             }
-            events
+            is SessionPhase.Feedback -> stepFeedback(s)
+            is SessionPhase.Pause -> events += stepPause(s)
+            else -> Unit
         }
-        is SessionPhase.Pause -> stepPause(s)
-        else -> emptyList()
+        events += drainPending()
+        return events
+    }
+
+    private fun drainPending(): MutableList<PromptEvent> = pending.toMutableList().also { pending.clear() }
+
+    private fun stepBoxCheck(s: SpiroSample): List<PromptEvent> {
+        val bc = boxCheck ?: return emptyList()
+        val events = bc.onSample(s)
+        val result = bc.result
+        if (bc.phase == BoxCheckMachine.Phase.Done && result != null) {
+            sessionId?.let { store.saveBoxCheck(it, result.samples, result.meta) }
+            leakTauS = result.meta.correctionTauS()
+            boxCheck = null
+            startAttempt()
+        } else {
+            phase = SessionPhase.BoxCheck(bc.phase, bc.instructionDe)
+        }
+        return events
+    }
+
+    private fun stepFeedback(s: SpiroSample) {
+        if (feedbackStartNs < 0) feedbackStartNs = s.timestampNs
+        val elapsedS = (s.timestampNs - feedbackStartNs) / 1e9
+        if (elapsedS >= GuidedTuning.FEEDBACK_ADVANCE_S) {
+            confirmFeedback()
+        } else {
+            val fb = phase as SessionPhase.Feedback
+            val remaining = ceil(GuidedTuning.FEEDBACK_ADVANCE_S - elapsedS).toInt()
+            if (remaining != fb.autoAdvanceInS) phase = fb.copy(autoAdvanceInS = remaining)
+        }
     }
 
     private fun finishAttempt(r: AttemptResult): SessionPhase {
-        val sid = sessionId ?: store.startSession(nowEpochMs()).id.also { sessionId = it }
+        val sid = checkNotNull(sessionId) { "session is created in confirmPreparation" }
         val index = outcomes.size
         store.appendAttempt(
             sid,
@@ -98,7 +160,8 @@ class GuidedSessionConductor(
                 deviceModel = deviceModel,
                 appVersion = appVersion,
                 analysisVersion = SPIRO_ANALYSIS_VERSION,
-                calibrationLPerHpa = DEFAULT_K_L_PER_HPA,
+                calibrationId = calibration?.id,
+                calibrationLPerHpa = kLPerHpa,
                 baselinePressureHpa = r.zeroBaselineHpa,
                 guided = true,
                 exhaleStartNs = r.exhaleStartNs,
@@ -115,7 +178,12 @@ class GuidedSessionConductor(
             null
         } else {
             runCatching {
-                val series = SignalProcessing.toSeries(r.samples, r.zeroBaselineHpa)
+                val series = SignalProcessing.toSeries(
+                    r.samples,
+                    r.zeroBaselineHpa,
+                    kLPerHpa = kLPerHpa,
+                    leakTauS = leakTauS,
+                )
                 ManoeuvreAnalyzer.analyze(series, window)?.let { m ->
                     m to QualityChecker.check(series, m, sessionBestPef(), skipLeakCheck = true)
                 }
@@ -132,17 +200,32 @@ class GuidedSessionConductor(
             }
         }
         val eval = evaluate()
-        sessionId?.let { id ->
-            store.session(id)?.let { store.updateSession(it.copy(bestAttemptIndex = eval.bestAttemptIndex)) }
+        store.session(sid)?.let {
+            store.updateSession(
+                it.copy(
+                    bestAttemptIndex = eval.bestAttemptIndex,
+                    acceptedCount = outcomes.count { o -> o.quality?.acceptable == true },
+                ),
+            )
         }
+        val quality = analyzed?.second
+        val feedback = quality?.issues?.map { feedbackDe(it) } ?: listOf(GuidedPromptsDe.UNANALYZABLE)
+        val acceptable = quality?.acceptable == true
+        pending += PromptEvent.Say(
+            GuidedPromptsDe.attemptResult(
+                index,
+                acceptable,
+                if (acceptable) null else feedback.firstOrNull() ?: GuidedPromptsDe.UNANALYZABLE,
+            ),
+        )
+        feedbackStartNs = -1L
         return SessionPhase.Feedback(
             attemptIndex = index,
             metrics = analyzed?.first,
-            quality = analyzed?.second,
-            feedbackDe = analyzed?.second?.issues?.map { feedbackDe(it) }
-                ?.ifEmpty { emptyList() }
-                ?: listOf(GuidedPromptsDe.UNANALYZABLE),
+            quality = quality,
+            feedbackDe = feedback,
             evaluation = eval,
+            autoAdvanceInS = ceil(GuidedTuning.FEEDBACK_ADVANCE_S).toInt(),
         )
     }
 
@@ -160,10 +243,10 @@ class GuidedSessionConductor(
     fun confirmFeedback() {
         if (phase !is SessionPhase.Feedback) return
         val eval = evaluate()
-        phase = when {
-            eval.complete -> SessionPhase.Complete(eval, outcomes.toList())
+        when {
+            eval.complete -> close(SessionPhase.Complete(eval, outcomes.toList()))
             outcomes.size >= SessionEvaluator.MAX_ATTEMPTS ->
-                SessionPhase.Stopped(GuidedPromptsDe.STOP_LIMIT, outcomes.toList())
+                close(SessionPhase.Stopped(GuidedPromptsDe.STOP_LIMIT, outcomes.toList()))
             else -> {
                 pauseStartNs = -1L
                 pauseAnnounced = false
@@ -171,12 +254,24 @@ class GuidedSessionConductor(
                     GuidedTuning.GESTURE_FRACTION *
                         (referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA),
                 )
-                SessionPhase.Pause(SessionEvaluator.MIN_PAUSE_S)
+                phase = SessionPhase.Pause(SessionEvaluator.MIN_PAUSE_S)
             }
         }
     }
 
-    /** External interruption (call, onStop): persist what we have, land in Feedback. */
+    /** Enters a terminal phase and queues the closing announcement exactly once per session. */
+    private fun close(end: SessionPhase) {
+        phase = end
+        if (closingAnnounced) return
+        closingAnnounced = true
+        if (end is SessionPhase.Stopped) pending += PromptEvent.Say(end.messageDe)
+        pending += PromptEvent.Say(GuidedPromptsDe.SESSION_DONE)
+    }
+
+    /**
+     * External interruption (call, onStop): persist what we have, land in Feedback.
+     * No-op outside an attempt (e.g. during the box check).
+     */
     fun abortAttempt() {
         val m = machine ?: return
         if (phase !is SessionPhase.InAttempt) return
@@ -192,7 +287,7 @@ class GuidedSessionConductor(
             events += PromptEvent.Say(GuidedPromptsDe.PAUSE)
         }
         if (pauseAbortGesture?.onSample(s.timestampNs, s.pressureHpa) == true) {
-            phase = SessionPhase.Stopped(GuidedPromptsDe.STOP_USER, outcomes.toList())
+            close(SessionPhase.Stopped(GuidedPromptsDe.STOP_USER, outcomes.toList()))
             return events
         }
         val remaining = SessionEvaluator.MIN_PAUSE_S - ((s.timestampNs - pauseStartNs) / 1e9).toInt()

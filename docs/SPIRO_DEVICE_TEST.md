@@ -40,16 +40,17 @@ The phase announcements are spoken (TTS); tones and a haptic confirm accompany t
 2. **Box check.**
    - "Kurz die Luft anhalten — zwei Sekunden Nullabgleich." (zeroing, thin bar)
    - "Box-Check: gleichmäßig in das Mundstück pusten, bis der Balken voll ist."
-   - "Jetzt aufhören zu pusten — Luft anhalten und die Lippen am Mundstück lassen."
-     (3 s hold; the pressure decay gives the leak time constant tau)
+   - "Stopp — Luft anhalten, Lippen am Mundstück lassen."
+     (the hold ends 4.5 s after the pressure peak, at most 10 s after the hold starts; the
+     pressure decay gives the leak time constant tau)
    - Verdict, one of: "Die Box ist dicht genug." / "Die Box verliert schnell Luft. Deckel
      und Mundstück prüfen. Die Messung läuft trotzdem weiter." / "Box-Check nicht gelungen
      — die Messung läuft ohne Leck-Korrektur weiter."
 3. **Release step** (as built, not in the spec), spoken together with the verdict:
    "Kurz den Mund vom Mundstück nehmen, damit die Box Luft ablässt, dann das Mundstück
    wieder fest umschließen." Take the mouth off, let the box vent, seal the mouthpiece
-   again. The step lasts at least 6 s and ends once pressure has settled near ambient
-   (1 s), or after 10 s at the latest.
+   again. The step lasts at least 12 s (so the whole instruction is heard) and ends once pressure
+   has settled near ambient (1 s), or after 16 s at the latest.
 4. **Attempts (up to 8), each:**
    - "Einfach ruhig und normal durch das Mundstück weiteratmen." (3 tidal breaths; screen
      "Atemzug N von 3")

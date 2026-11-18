@@ -47,14 +47,19 @@ fun AttemptCurves(
     )
 }
 
-/** One-line provenance of a stored curve: leak correction and litre calibration. */
+/** Key metrics of one stored attempt plus its provenance (leak correction, litre calibration). */
 @Composable
 fun AttemptMetricsRow(curve: GuidedAnalysis.StoredCurve) {
     val leak = if (curve.leakCorrected) "Leck-korrigiert" else "ohne Leck-Korrektur"
     val cal = curve.calibrationId ?: "unkalibriert"
+    val m = curve.curve.metrics
     Text(
         "Versuch ${curve.attemptIndex + 1}: $leak, $cal",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Text("FVC ${fmt2(m.fvcL)} L   FEV1 ${fmt2(m.fev1L)} L   FEV1/FVC ${fmt2(m.ratioPercent)} %")
+    Text("PEF ${fmt2(m.pefLs)} L/s (orientierend)")
 }
+
+private fun fmt2(v: Double) = ((v * 100).toLong() / 100.0).toString()

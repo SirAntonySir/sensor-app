@@ -7,11 +7,13 @@ import java.util.zip.ZipOutputStream
 
 /** Packs one spirometry session folder into a zip for the system share sheet. */
 object SessionExporter {
-    /** Writes `cacheDir/spiro-export/<sessionId>.zip` with every file of [sessionDir]. */
+    /** Replaces the contents of `cacheDir/spiro-export/` with `<sessionId>.zip` with every file of [sessionDir]. */
     fun zip(context: Context, sessionDir: File, sessionId: String): File {
-        val outDir = File(context.cacheDir, "spiro-export").apply { mkdirs() }
+        val outDir = File(context.cacheDir, "spiro-export")
+        // Health data copies must not accumulate: drop every earlier export first.
+        outDir.deleteRecursively()
+        outDir.mkdirs()
         val out = File(outDir, "$sessionId.zip")
-        if (out.exists()) out.delete()
         ZipOutputStream(out.outputStream().buffered()).use { zos ->
             sessionDir.walkTopDown()
                 .filter { it.isFile }

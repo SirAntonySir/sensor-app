@@ -67,8 +67,8 @@ class GuidedTraceBuilder(
     fun decay(durationS: Double, startHpa: Double, tauS: Double) =
         segment(durationS) { te -> baselineHpa + startHpa * kotlin.math.exp(-te / tauS) }
 
-    /** Hands-free box check: quiet 3 s, 2.5 s blow at 3 hPa, then a 4 s leak decay. */
-    fun boxCheck(tauS: Double = 8.0) = quiet(3.0).overpressure(2.5, 3.0).decay(4.0, 3.0, tauS)
+    /** Hands-free box check: quiet 3 s, 2.5 s blow at 3 hPa, then a 6 s leak decay. */
+    fun boxCheck(tauS: Double = 8.0) = quiet(3.0).overpressure(2.5, 3.0).decay(6.0, 3.0, tauS)
 
     fun build(): List<SpiroSample> = samples.toList()
 }

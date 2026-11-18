@@ -23,6 +23,10 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
         data object Done : Phase
     }
 
+    private companion object {
+        const val PEAK_FRACTION = 0.98
+    }
+
     private val refPeak = referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA
 
     // Fed from the first sample so its slow baseline is ambient when the blow starts.
@@ -38,6 +42,8 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
     private var zeroCount = 0
     private var blowEnteredNs = -1L
     private var holdEnteredNs = -1L
+    private var holdPeakNs = -1L
+    private var holdMaxOver = 0.0
 
     var phase: Phase = Phase.Zeroing(0.0)
         private set
@@ -107,6 +113,8 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
     private fun stepBlow(s: SpiroSample, gestureFull: Boolean, events: MutableList<PromptEvent>) {
         if (gestureFull) {
             holdEnteredNs = s.timestampNs
+            holdPeakNs = s.timestampNs
+            holdMaxOver = s.pressureHpa - zeroBaseline
             holdSamples += s
             phase = Phase.Hold(0.0)
             events += PromptEvent.Tone(ToneKind.Confirm)
@@ -122,10 +130,14 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
 
     private fun stepHold(s: SpiroSample, events: MutableList<PromptEvent>) {
         holdSamples += s
-        val durationS = GuidedTuning.LEAK_HOLD_S + GuidedTuning.LEAK_SETTLE_S
-        val elapsedS = (s.timestampNs - holdEnteredNs) / 1e9
-        if (elapsedS < durationS) {
-            phase = Phase.Hold(elapsedS / durationS)
+        val over = s.pressureHpa - zeroBaseline
+        if (over > holdMaxOver) holdMaxOver = over
+        // Peak = last sample within 2 % of the maximum so far (same rule as LeakModel.fitTau).
+        if (over >= PEAK_FRACTION * holdMaxOver) holdPeakNs = s.timestampNs
+        val sincePeakS = (s.timestampNs - holdPeakNs) / 1e9
+        val sinceHoldS = (s.timestampNs - holdEnteredNs) / 1e9
+        if (sincePeakS < GuidedTuning.LEAK_HOLD_S && sinceHoldS < GuidedTuning.BOX_CHECK_HOLD_MAX_S) {
+            phase = Phase.Hold(min(1.0, sincePeakS / GuidedTuning.LEAK_HOLD_S))
             return
         }
         val fit = LeakModel.fitTau(holdSamples, zeroBaseline)

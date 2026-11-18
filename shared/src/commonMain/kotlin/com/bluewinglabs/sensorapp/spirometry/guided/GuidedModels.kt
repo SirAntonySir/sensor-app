@@ -41,7 +41,7 @@ object GuidedPromptsDe {
     const val STOP_USER = "Sitzung abgebrochen."
     const val STOP_INTERRUPTED = "Messung unterbrochen."
     const val BOX_CHECK_BLOW = "Box-Check: gleichmäßig in das Mundstück pusten, bis der Balken voll ist."
-    const val BOX_CHECK_HOLD = "Jetzt aufhören zu pusten — Luft anhalten und die Lippen am Mundstück lassen."
+    const val BOX_CHECK_HOLD = "Stopp — Luft anhalten, Lippen am Mundstück lassen."
     const val BOX_CHECK_OK = "Die Box ist dicht genug."
     const val BOX_CHECK_LEAKY =
         "Die Box verliert schnell Luft. Deckel und Mundstück prüfen. Die Messung läuft trotzdem weiter."
@@ -65,12 +65,13 @@ object GuidedTuning {
     const val LEAK_MIN_TAU_S = 3.0 // below this the box leaks too fast to correct
     const val LEAK_MIN_R2 = 0.9 // minimum log-linear fit quality for a correction
     const val LEAK_SETTLE_S = 0.3 // skip this long after the plateau before fitting
-    const val LEAK_HOLD_S = 3.0 // box-check hold duration
+    const val LEAK_HOLD_S = 4.5 // box-check hold: decay time after the pressure peak
+    const val BOX_CHECK_HOLD_MAX_S = 10.0 // cap on the hold, measured from hold start
     const val BOX_CHECK_BLOW_TIMEOUT_S = 15.0 // no start gesture by then -> box check skipped
     const val BOX_CHECK_ZERO_TIMEOUT_S = 10.0 // zeroing never settled (breathing/noise) -> box check skipped
     const val BOX_RELEASE_SETTLE_S = 1.0 // pressure back near ambient this long before attempt 0
-    const val BOX_RELEASE_MIN_S = 6.0 // release step lasts at least this long (announcement + venting)
-    const val BOX_RELEASE_TIMEOUT_S = 10.0 // box never settles -> start attempt 0 anyway
+    const val BOX_RELEASE_MIN_S = 12.0 // release step lasts at least this long (announcement + venting)
+    const val BOX_RELEASE_TIMEOUT_S = 16.0 // box never settles -> start attempt 0 anyway
     const val FEEDBACK_ADVANCE_S = 8.0 // Feedback auto-advances after this much sample time
     const val ZEROING_S = 2.0 // §3 P2
     const val ZERO_TOLERANCE_FRACTION = 0.05 // "quiet" = within this fraction of refPeak

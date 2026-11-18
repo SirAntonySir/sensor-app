@@ -28,6 +28,24 @@ class BoxCheckMachineTest {
     }
 
     @Test
+    fun continuedBlowingAfterBarFullStillFitsFromThePeak() {
+        // Bar fills at ~2 s into the 4.5 s blow; the person keeps blowing 2 s more, then holds.
+        val trace = GuidedTraceBuilder().quiet(3.0).overpressure(4.5, 3.0).decay(6.0, 3.0, 8.0).build()
+        val (m, _) = run(trace)
+        assertEquals(BoxCheckMachine.Phase.Done, m.phase)
+        val meta = assertNotNull(m.result).meta
+        assertEquals(BoxCheckStatus.Ok, meta.status)
+        assertEquals(8.0, assertNotNull(meta.tauS), 0.8)
+    }
+
+    @Test
+    fun holdEndsAtTheCapWhenPressureKeepsRising() {
+        val trace = GuidedTraceBuilder().quiet(3.0).overpressure(20.0, 3.0).build()
+        val (m, _) = run(trace)
+        assertEquals(BoxCheckMachine.Phase.Done, m.phase)
+    }
+
+    @Test
     fun leakyBoxIsFlagged() {
         val (m, events) = run(GuidedTraceBuilder().boxCheck(tauS = 1.5).build())
         assertEquals(BoxCheckStatus.Leaky, assertNotNull(m.result).meta.status)
@@ -37,7 +55,7 @@ class BoxCheckMachineTest {
     @Test
     fun reInhaleDuringHoldIsPoorFit() {
         val trace = GuidedTraceBuilder().quiet(3.0).overpressure(2.5, 3.0)
-            .decay(1.5, 3.0, 8.0).overpressure(2.0, -2.0).build()
+            .decay(1.5, 3.0, 8.0).overpressure(4.0, -2.0).build()
         val (m, events) = run(trace)
         assertEquals(BoxCheckStatus.PoorFit, assertNotNull(m.result).meta.status)
         assertEquals(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_FAILED), events.last())

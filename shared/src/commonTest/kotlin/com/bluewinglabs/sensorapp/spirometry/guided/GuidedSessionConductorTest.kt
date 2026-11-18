@@ -52,7 +52,7 @@ class GuidedSessionConductorTest {
     )
 
     /** Box check, then the user lets the box vent (pressure back at baseline) for the release step. */
-    internal fun boxCheckWithRelease(tauS: Double = 8.0) = GuidedTraceBuilder().boxCheck(tauS).quiet(7.0).build()
+    internal fun boxCheckWithRelease(tauS: Double = 8.0) = GuidedTraceBuilder().boxCheck(tauS).quiet(13.0).build()
 
     /** Confirms preparation and runs a box check plus release; returns the time (s) attempt 0 may start. */
     internal fun startSession(c: GuidedSessionConductor, tauS: Double = 8.0): Double {
@@ -301,7 +301,7 @@ class GuidedSessionConductorTest {
         val io = FakeSpiroFileIo()
         val c = conductor(io)
         c.confirmPreparation()
-        val events = feed(c, GuidedTraceBuilder().quiet(26.0).build())
+        val events = feed(c, GuidedTraceBuilder().quiet(40.0).build())
         val sid = assertNotNull(c.sessionId)
         assertEquals(BoxCheckStatus.NoBlow, store(io).session(sid)?.boxCheck?.status)
         val announced = "${GuidedPromptsDe.BOX_CHECK_FAILED} ${GuidedPromptsDe.BOX_CHECK_RELEASE}"
@@ -399,7 +399,10 @@ class GuidedSessionConductorTest {
         // Pressure is back at baseline right away, but the release lasts at least BOX_RELEASE_MIN_S.
         feed(c, GuidedTraceBuilder(t0S = endOfTrace(box) + 0.025).quiet(3.0).build())
         assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
-        feed(c, GuidedTraceBuilder(t0S = endOfTrace(box) + 3.025).quiet(4.0).build())
+        // Still inside the minimum although pressure has long settled.
+        feed(c, GuidedTraceBuilder(t0S = endOfTrace(box) + 3.025).quiet(6.0).build())
+        assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
+        feed(c, GuidedTraceBuilder(t0S = endOfTrace(box) + 9.025).quiet(4.0).build())
         val p = assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
         assertEquals(0, p.attemptIndex)
     }
@@ -413,9 +416,9 @@ class GuidedSessionConductorTest {
         assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
         val t = endOfTrace(box) + 0.025
         // Box never vents: residual overpressure stays well outside the zero tolerance.
-        feed(c, GuidedTraceBuilder(t0S = t).overpressure(8.0, 2.0).build())
+        feed(c, GuidedTraceBuilder(t0S = t).overpressure(12.0, 2.0).build())
         assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
-        feed(c, GuidedTraceBuilder(t0S = t + 8.0).overpressure(3.0, 2.0).build())
+        feed(c, GuidedTraceBuilder(t0S = t + 12.0).overpressure(4.0, 2.0).build())
         assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
     }
 

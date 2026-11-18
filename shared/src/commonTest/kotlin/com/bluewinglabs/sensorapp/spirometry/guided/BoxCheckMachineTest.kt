@@ -52,6 +52,16 @@ class BoxCheckMachineTest {
     }
 
     @Test
+    fun noisyZeroingTimesOut() {
+        val (m, events) = run(GuidedTraceBuilder().tidal(4, 2.0).build())
+        assertEquals(BoxCheckMachine.Phase.Done, m.phase)
+        val meta = assertNotNull(m.result).meta
+        assertEquals(BoxCheckStatus.PoorFit, meta.status)
+        assertEquals(null, meta.tauS)
+        assertEquals(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_FAILED), events.last())
+    }
+
+    @Test
     fun samplesAreKept() {
         val m = BoxCheckMachine(referencePeakHpa = null)
         var fed = 0

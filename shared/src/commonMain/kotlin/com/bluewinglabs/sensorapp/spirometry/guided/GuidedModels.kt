@@ -59,6 +59,7 @@ object GuidedTuning {
     const val LEAK_SETTLE_S = 0.3 // skip this long after the plateau before fitting
     const val LEAK_HOLD_S = 3.0 // box-check hold duration
     const val BOX_CHECK_BLOW_TIMEOUT_S = 15.0 // no start gesture by then -> box check skipped
+    const val BOX_CHECK_ZERO_TIMEOUT_S = 10.0 // zeroing never settled (breathing/noise) -> box check skipped
     const val ZEROING_S = 2.0 // §3 P2
     const val ZERO_TOLERANCE_FRACTION = 0.05 // "quiet" = within this fraction of refPeak
     const val TIDAL_FRACTION = 0.04 // breath-cycle detection threshold
@@ -68,6 +69,7 @@ object GuidedTuning {
     const val INHALE_PLATEAU_S = 0.4 // §3 P4: Plateau im Signal
     const val EXHALE_START_FRACTION = 0.10 // overpressure marking exhale onset
     const val EXHALE_WAIT_TIMEOUT_S = 8.0 // P5 without any exhale -> abort
+
     // Generous — a deep inhale takes seconds; hitting this means genuinely stuck.
     // Mirrors EXHALE_WAIT_TIMEOUT_S so the user is never trapped in the box.
     const val INHALE_WAIT_TIMEOUT_S = 15.0

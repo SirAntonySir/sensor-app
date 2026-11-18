@@ -33,6 +33,9 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
     private var zeroStartNs = -1L
     private var zeroBaseline = 0.0
     private var zeroFrozen = false
+    private var zeroFirstNs = -1L
+    private var zeroSum = 0.0
+    private var zeroCount = 0
     private var blowEnteredNs = -1L
     private var holdEnteredNs = -1L
 
@@ -64,8 +67,20 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
     }
 
     private fun stepZeroing(s: SpiroSample, events: MutableList<PromptEvent>) {
-        if (zeroStartNs < 0) zeroStartNs = s.timestampNs
+        if (zeroStartNs < 0) {
+            zeroStartNs = s.timestampNs
+            zeroFirstNs = s.timestampNs
+        }
         if (!zeroFrozen) {
+            zeroSum += s.pressureHpa
+            zeroCount++
+            if ((s.timestampNs - zeroFirstNs) / 1e9 > GuidedTuning.BOX_CHECK_ZERO_TIMEOUT_S) {
+                // Never settled (breathing into the mouthpiece or noise): no way to tap out of the box.
+                zeroBaseline = zeroSum / zeroCount
+                finish(BoxCheckStatus.PoorFit, null)
+                events += PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_FAILED)
+                return
+            }
             val tol = GuidedTuning.ZERO_TOLERANCE_FRACTION * refPeak
             if (zeroWindow.isNotEmpty() && abs(s.pressureHpa - zeroWindow.average()) > tol) {
                 zeroWindow.clear()

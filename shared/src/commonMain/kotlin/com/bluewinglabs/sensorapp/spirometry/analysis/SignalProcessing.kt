@@ -16,7 +16,8 @@ import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 // v5: the zero point is the last inhale before the blow — the volume minimum is
 // searched only back to the nearest inspiratory flow before PEF, so a short
 // exhale + re-inhale before the real blow no longer inflates FVC.
-const val SPIRO_ANALYSIS_VERSION = 5
+// v6: optional per-session leak correction (box check)
+const val SPIRO_ANALYSIS_VERSION = 6
 const val DEFAULT_K_L_PER_HPA = 0.4
 
 class FlowVolumeSeries(val timeS: DoubleArray, val volumeL: DoubleArray, val flowLs: DoubleArray) {
@@ -59,7 +60,9 @@ object SignalProcessing {
      *
      * **Duplicate timestamps:** batched sensor delivery can repeat timestamps, which would produce
      * NaN flow values (division by zero dt). Duplicate samples are silently dropped (first sample
-     * of any duplicate run is kept) before any computation. Use [samplingStats]`.batchedShare` to
+     * of any duplicate run is kept) before any computation.
+     *
+     * **Leak correction:** when [leakTauS] is set, the leak integral is added back to volume (see body). Use [samplingStats]`.batchedShare` to
      * observe batching in the original data.
      */
     fun toSeries(
@@ -67,6 +70,7 @@ object SignalProcessing {
         baselineHpa: Double,
         kLPerHpa: Double = DEFAULT_K_L_PER_HPA,
         smoothWindow: Int = 5,
+        leakTauS: Double? = null,
     ): FlowVolumeSeries {
         val clean = ArrayList<SpiroSample>(samples.size)
         for (s in samples) {
@@ -76,6 +80,16 @@ object SignalProcessing {
         val t0 = clean.first().timestampNs
         val t = DoubleArray(clean.size) { (clean[it].timestampNs - t0) / 1e9 }
         val v = DoubleArray(clean.size) { (clean[it].pressureHpa - baselineHpa) * kLPerHpa }
+        if (leakTauS != null) {
+            // Leak: dV_measured/dt = flow - V_measured/tau, so add back the integral of V_measured/tau
+            // (trapezoid, from the first sample; constant offsets cancel at the v5 rebase).
+            var acc = 0.0
+            val raw = v.copyOf()
+            for (i in 1 until v.size) {
+                acc += 0.5 * (raw[i] + raw[i - 1]) / leakTauS * (t[i] - t[i - 1])
+                v[i] = raw[i] + acc
+            }
+        }
         val flow = DoubleArray(clean.size) { i ->
             when (i) {
                 0 -> 0.0

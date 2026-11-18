@@ -48,6 +48,10 @@ object GuidedTuning {
     const val GESTURE_HOLD_S = 2.0 // §4: 2 s sustained overpressure
     const val GESTURE_DRAIN_PER_S = 0.5 // §4: bar drains gradually (empty in 2 s)
     const val GESTURE_EMA_TAU_S = 20.0 // slow ambient-tracking baseline
+    const val LEAK_MIN_TAU_S = 3.0 // below this the box leaks too fast to correct
+    const val LEAK_MIN_R2 = 0.9 // minimum log-linear fit quality for a correction
+    const val LEAK_SETTLE_S = 0.3 // skip this long after the plateau before fitting
+    const val LEAK_HOLD_S = 3.0 // box-check hold duration
     const val ZEROING_S = 2.0 // §3 P2
     const val ZERO_TOLERANCE_FRACTION = 0.05 // "quiet" = within this fraction of refPeak
     const val TIDAL_FRACTION = 0.04 // breath-cycle detection threshold

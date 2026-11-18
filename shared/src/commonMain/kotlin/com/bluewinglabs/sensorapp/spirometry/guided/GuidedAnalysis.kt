@@ -6,6 +6,7 @@ import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurveBuilder
 import com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessing
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.spirometry.store.correctionTauS
 
 /** Volume scale of a guided session; [id] names the calibration it came from (null id = uncalibrated). */
 data class CalibrationSetting(val id: String, val kLPerHpa: Double)
@@ -34,22 +35,51 @@ object GuidedAnalysis {
         endNs: Long?,
     ): ClosedFloatingPointRange<Double>? = exhaleWindowS(samples, startNs, endNs)
 
-    /** A stored attempt's flow-volume curve, plus whether its volume scale is still uncalibrated. */
-    data class StoredCurve(val attemptIndex: Int, val curve: FlowVolumeCurve, val uncalibrated: Boolean)
+    /**
+     * A stored attempt's flow-volume curve, plus whether its volume scale is still uncalibrated
+     * and whether the session's box-check leak correction was applied.
+     */
+    data class StoredCurve(
+        val attemptIndex: Int,
+        val curve: FlowVolumeCurve,
+        val uncalibrated: Boolean,
+        val calibrationId: String?,
+        val leakCorrected: Boolean,
+    )
 
-    fun storedCurve(store: SpirometrySessionStore, sessionId: String, index: Int): StoredCurve? {
+    /**
+     * [calibration] is the developer factor; it only applies to attempts without their own
+     * calibration id. Leak correction uses the session's stored box check (same as the live path).
+     */
+    fun storedCurve(
+        store: SpirometrySessionStore,
+        sessionId: String,
+        index: Int,
+        calibration: CalibrationSetting? = null,
+    ): StoredCurve? {
         val meta = store.attemptMeta(sessionId, index) ?: return null
         val samples = store.attemptSamples(sessionId, index)
         val window = exhaleWindowS(samples, meta.exhaleStartNs, meta.exhaleEndNs) ?: return null
         val baseline = meta.baselinePressureHpa ?: return null
-        val k = meta.calibrationLPerHpa ?: DEFAULT_K_L_PER_HPA
+        val k = if (meta.calibrationId != null) {
+            meta.calibrationLPerHpa ?: DEFAULT_K_L_PER_HPA
+        } else {
+            calibration?.kLPerHpa ?: meta.calibrationLPerHpa ?: DEFAULT_K_L_PER_HPA
+        }
+        val leakTauS = store.session(sessionId)?.boxCheck?.correctionTauS()
         val curve = runCatching {
             FlowVolumeCurveBuilder.build(
-                SignalProcessing.toSeries(samples, baseline, k),
+                SignalProcessing.toSeries(samples, baseline, k, leakTauS = leakTauS),
                 window,
                 forcedInhaleWindowS(samples, meta.forcedInhaleStartNs, meta.forcedInhaleEndNs),
             )
         }.getOrNull() ?: return null
-        return StoredCurve(index, curve, uncalibrated = meta.calibrationId == null)
+        return StoredCurve(
+            attemptIndex = index,
+            curve = curve,
+            uncalibrated = meta.calibrationId == null && calibration == null,
+            calibrationId = meta.calibrationId ?: calibration?.id,
+            leakCorrected = leakTauS != null,
+        )
     }
 }

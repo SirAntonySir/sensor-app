@@ -39,6 +39,12 @@ object GuidedPromptsDe {
     const val UNANALYZABLE = "Der Versuch konnte nicht ausgewertet werden. Bitte wiederholen."
     const val STOP_LIMIT = "Maximal acht Versuche pro Sitzung erreicht — bitte für heute beenden."
     const val STOP_USER = "Sitzung abgebrochen."
+    const val BOX_CHECK_BLOW = "Box-Check: gleichmäßig in das Mundstück pusten, bis der Balken voll ist."
+    const val BOX_CHECK_HOLD = "Jetzt aufhören zu pusten — Luft anhalten und die Lippen am Mundstück lassen."
+    const val BOX_CHECK_OK = "Die Box ist dicht genug."
+    const val BOX_CHECK_LEAKY =
+        "Die Box verliert schnell Luft. Deckel und Mundstück prüfen. Die Messung läuft trotzdem weiter."
+    const val BOX_CHECK_FAILED = "Box-Check nicht gelungen — die Messung läuft ohne Leck-Korrektur weiter."
 }
 
 /** Tuning constants — expect adjustment after the §10 box experiments. */
@@ -52,6 +58,7 @@ object GuidedTuning {
     const val LEAK_MIN_R2 = 0.9 // minimum log-linear fit quality for a correction
     const val LEAK_SETTLE_S = 0.3 // skip this long after the plateau before fitting
     const val LEAK_HOLD_S = 3.0 // box-check hold duration
+    const val BOX_CHECK_BLOW_TIMEOUT_S = 15.0 // no start gesture by then -> box check skipped
     const val ZEROING_S = 2.0 // §3 P2
     const val ZERO_TOLERANCE_FRACTION = 0.05 // "quiet" = within this fraction of refPeak
     const val TIDAL_FRACTION = 0.04 // breath-cycle detection threshold

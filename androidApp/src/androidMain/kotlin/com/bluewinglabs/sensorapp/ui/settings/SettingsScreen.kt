@@ -30,6 +30,7 @@ fun SettingsScreen(
     onOpenSensorDebug: () -> Unit,
     onOpenSpiroLab: () -> Unit = {},
     onOpenSpiroGuided: () -> Unit = {},
+    onOpenSpiroSessions: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val logger = koinInject<SensorLogger>()
@@ -153,6 +154,23 @@ fun SettingsScreen(
                         Text("Geführte Messung")
                         Text(
                             "Vollständig geführte Spirometrie-Sitzung",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenSpiroSessions)
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Messungen")
+                        Text(
+                            "Gespeicherte Sitzungen, Diagramme, Export",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -2,4 +2,5 @@
 <paths>
     <!-- Exposes filesDir/sensor-log.csv (see AndroidSensorLogger) for sharing. -->
     <files-path name="sensor-logs" path="." />
+    <cache-path name="spiro-export" path="spiro-export/" />
 </paths>

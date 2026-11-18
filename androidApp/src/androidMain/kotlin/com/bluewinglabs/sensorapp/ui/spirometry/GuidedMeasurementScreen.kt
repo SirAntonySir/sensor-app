@@ -172,6 +172,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 TextButton(onClick = onBack) { Text("Zurück") }
             }
             is GuidedSessionConductor.SessionPhase.BoxCheck -> Text(p.instructionDe)
+            is GuidedSessionConductor.SessionPhase.BoxRelease -> Text(p.instructionDe)
             is GuidedSessionConductor.SessionPhase.InAttempt -> {
                 Text(p.instructionDe, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(24.dp))

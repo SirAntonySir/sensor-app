@@ -51,20 +51,33 @@ class GuidedSessionConductorTest {
         calibration = calibration,
     )
 
-    /**
-     * Confirms preparation and runs a tight-box check; returns the time (s) the first attempt
-     * may start. Feeding stops once the attempt began, so the attempt's own traces start at
-     * ambient (the builder's decay tail would otherwise sit under them).
-     */
+    /** Box check, then the user lets the box vent (pressure back at baseline) for the release step. */
+    internal fun boxCheckWithRelease(tauS: Double = 8.0) = GuidedTraceBuilder().boxCheck(tauS).quiet(7.0).build()
+
+    /** Confirms preparation and runs a box check plus release; returns the time (s) attempt 0 may start. */
     internal fun startSession(c: GuidedSessionConductor, tauS: Double = 8.0): Double {
         c.confirmPreparation()
+        val trace = boxCheckWithRelease(tauS)
+        feed(c, trace)
+        assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
+        return endOfTrace(trace) + 0.025
+    }
+
+    /**
+     * Attempt that reaches MaxInhale and then times out three times (two retries) -> the
+     * machine aborts by itself: no exhale window, so unanalyzable. Feeds until Feedback.
+     */
+    private fun runTimedOutAttempt(c: GuidedSessionConductor, t0S: Double): Double {
+        val trace = GuidedTraceBuilder(t0S = t0S)
+            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0).tidal(3, 0.8).quiet(0.3).quiet(60.0)
+            .build()
         var lastNs = 0L
-        for (sample in GuidedTraceBuilder().boxCheck(tauS).build()) {
-            if (c.phase is GuidedSessionConductor.SessionPhase.InAttempt) break
+        for (sample in trace) {
             c.onSample(sample)
             lastNs = sample.timestampNs
+            if (c.phase is GuidedSessionConductor.SessionPhase.Feedback) break
         }
-        assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
+        assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase)
         return lastNs / 1e9 + 0.025
     }
 
@@ -74,6 +87,8 @@ class GuidedSessionConductorTest {
         .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
         .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpa = 0.4).quiet(6.0)
         .build()
+
+    private fun endOfTrace(trace: List<SpiroSample>) = trace.last().timestampNs / 1e9
 
     internal fun feed(c: GuidedSessionConductor, trace: List<SpiroSample>) = trace.flatMap { c.onSample(it) }
 
@@ -117,8 +132,6 @@ class GuidedSessionConductorTest {
 
     // ── Task 10 tests ──────────────────────────────────────────────────────────
 
-    private fun endOfTrace(trace: List<SpiroSample>) = trace.last().timestampNs / 1e9
-
     private fun runAttempt(c: GuidedSessionConductor, t0S: Double): Double {
         val trace = happyAttemptTrace(t0S)
         feed(c, trace)
@@ -153,13 +166,8 @@ class GuidedSessionConductorTest {
         val c = conductor()
         var t = startSession(c)
         repeat(8) {
-            // Externally aborted attempts (no exhale window) still count toward the cap.
-            // (P5/P4 timeouts no longer abort — they retry the step.)
-            val trace = GuidedTraceBuilder(t0S = t)
-                .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0).tidal(1, 0.8).build()
-            feed(c, trace)
-            c.abortAttempt()
-            t = endOfTrace(trace) + 0.1
+            // Timed-out attempts (no exhale window) still count toward the cap.
+            t = runTimedOutAttempt(c, t)
             if (it < 7) {
                 c.confirmFeedback()
                 val pause = GuidedTraceBuilder(t0S = t).quiet(31.0).build()
@@ -171,6 +179,12 @@ class GuidedSessionConductorTest {
         val stopped = assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
         assertEquals(GuidedPromptsDe.STOP_LIMIT, stopped.messageDe)
         assertEquals(8, stopped.outcomes.size)
+        // Tap-raised closing announcement arrives with the next sample, as one utterance.
+        val events = feed(c, GuidedTraceBuilder(t0S = t).quiet(1.0).build())
+        assertEquals(
+            listOf(PromptEvent.Say("${GuidedPromptsDe.STOP_LIMIT} ${GuidedPromptsDe.SESSION_DONE}")),
+            events,
+        )
     }
 
     @Test
@@ -199,20 +213,15 @@ class GuidedSessionConductorTest {
         val io = FakeSpiroFileIo()
         val c = conductor(io)
         val tStart = startSession(c)
-        // Attempt 0: externally aborted mid-tidal — no exhale window, so unanalyzable.
-        val unanalyzableTrace = GuidedTraceBuilder(t0S = tStart)
-            .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0).tidal(1, 0.8)
-            .build()
-        feed(c, unanalyzableTrace)
-        c.abortAttempt()
+        // Attempt 0: timed out without an exhale window, so unanalyzable.
+        val tEnd0 = runTimedOutAttempt(c, tStart)
         assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase).also { fb ->
             assertEquals(null, fb.metrics, "attempt 0 must be unanalyzable")
         }
         c.confirmFeedback()
         assertIs<GuidedSessionConductor.SessionPhase.Pause>(c.phase)
         // 31 s of quiet to advance past the mandatory pause.
-        val t0 = unanalyzableTrace.last().timestampNs / 1e9
-        val pauseTrace = GuidedTraceBuilder(t0S = t0 + 0.1).quiet(31.0).build()
+        val pauseTrace = GuidedTraceBuilder(t0S = tEnd0).quiet(31.0).build()
         feed(c, pauseTrace)
         assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
         // Attempt 1: happy path — analyzable and acceptable.
@@ -237,15 +246,16 @@ class GuidedSessionConductorTest {
     }
 
     @Test
-    fun externalAbortPersistsPartialAttemptAsRejected() {
+    fun externalAbortPersistsPartialAttemptAndStops() {
         val io = FakeSpiroFileIo()
         val c = conductor(io)
         val tStart = startSession(c)
         // Interrupt mid-tidal: partial data only.
         feed(c, GuidedTraceBuilder(t0S = tStart).quiet(0.5).overpressure(2.5, 4.0).quiet(3.0).tidal(1, 0.8).build())
         c.abortAttempt()
-        val fb = assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase)
-        assertEquals(listOf(GuidedPromptsDe.UNANALYZABLE), fb.feedbackDe)
+        val stopped = assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
+        assertEquals(GuidedPromptsDe.STOP_INTERRUPTED, stopped.messageDe)
+        assertNull(stopped.outcomes.single().metrics)
         val sid = assertNotNull(c.sessionId)
         assertTrue(io.files.containsKey("$sid/attempt-0.csv"), "partial attempt must be persisted")
     }
@@ -271,13 +281,16 @@ class GuidedSessionConductorTest {
         val io = FakeSpiroFileIo()
         val c = conductor(io)
         c.confirmPreparation()
-        val events = feed(c, GuidedTraceBuilder().boxCheck(tauS = 8.0).quiet(1.0).build())
+        val events = feed(c, boxCheckWithRelease(tauS = 8.0))
         val sid = assertNotNull(c.sessionId)
         val box = assertNotNull(store(io).session(sid)?.boxCheck)
         assertEquals(BoxCheckStatus.Ok, box.status)
         assertTrue(io.files.containsKey("$sid/boxcheck.csv"))
         assertNotNull(c.leakTauS)
-        assertTrue(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_OK) in events)
+        // Verdict and release instruction as one utterance; no standalone verdict Say.
+        val release = PromptEvent.Say("${GuidedPromptsDe.BOX_CHECK_OK} ${GuidedPromptsDe.BOX_CHECK_RELEASE}")
+        assertEquals(1, events.count { it == release })
+        assertTrue(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_OK) !in events)
         val p = assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
         assertEquals(0, p.attemptIndex)
         assertIs<GuidedAttemptMachine.Phase.Ready>(p.phase)
@@ -288,9 +301,11 @@ class GuidedSessionConductorTest {
         val io = FakeSpiroFileIo()
         val c = conductor(io)
         c.confirmPreparation()
-        feed(c, GuidedTraceBuilder().quiet(20.0).build())
+        val events = feed(c, GuidedTraceBuilder().quiet(26.0).build())
         val sid = assertNotNull(c.sessionId)
         assertEquals(BoxCheckStatus.NoBlow, store(io).session(sid)?.boxCheck?.status)
+        val announced = "${GuidedPromptsDe.BOX_CHECK_FAILED} ${GuidedPromptsDe.BOX_CHECK_RELEASE}"
+        assertTrue(PromptEvent.Say(announced) in events, "timeout must be announced")
         assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
         assertNull(c.leakTauS)
     }
@@ -335,20 +350,73 @@ class GuidedSessionConductorTest {
         val events = feed(c, abortGesture).toMutableList()
         assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
         events += feed(c, GuidedTraceBuilder(t0S = t + 5.0).quiet(5.0).build())
-        assertEquals(1, events.count { it == PromptEvent.Say(GuidedPromptsDe.SESSION_DONE) })
-        val stopIdx = events.indexOf(PromptEvent.Say(GuidedPromptsDe.STOP_USER))
-        assertTrue(stopIdx >= 0 && stopIdx < events.indexOf(PromptEvent.Say(GuidedPromptsDe.SESSION_DONE)))
+        val closing = events.filter { it is PromptEvent.Say && GuidedPromptsDe.SESSION_DONE in it.textDe }
+        assertEquals(listOf(PromptEvent.Say("${GuidedPromptsDe.STOP_USER} ${GuidedPromptsDe.SESSION_DONE}")), closing)
+        assertTrue(PromptEvent.Say(GuidedPromptsDe.STOP_USER) !in events, "reason must not be a separate Say")
     }
 
     @Test
-    fun abortDuringBoxCheckIsNoOp() {
+    fun abortDuringBoxCheckStopsSession() {
         val io = FakeSpiroFileIo()
         val c = conductor(io)
         c.confirmPreparation()
         feed(c, GuidedTraceBuilder().quiet(1.0).build())
-        c.abortAttempt()
         assertIs<GuidedSessionConductor.SessionPhase.BoxCheck>(c.phase)
-        assertTrue(io.files.keys.none { "attempt-" in it })
+        c.abortAttempt()
+        val stopped = assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
+        assertEquals(GuidedPromptsDe.STOP_INTERRUPTED, stopped.messageDe)
+        val sid = assertNotNull(c.sessionId)
+        assertNull(store(io).session(sid)?.boxCheck)
+        assertTrue(io.files.keys.none { "attempt-" in it || "boxcheck" in it })
+        // Later samples do nothing (the box-check trace would otherwise finish it).
+        assertTrue(feed(c, GuidedTraceBuilder(t0S = 1.1).boxCheck().build()).isEmpty())
+        assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
+        assertNull(store(io).session(sid)?.boxCheck)
+    }
+
+    @Test
+    fun abortDuringFeedbackStopsWithoutAutoAdvance() {
+        val c = conductor()
+        val t = runAttempt(c, startSession(c))
+        assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase)
+        c.abortAttempt()
+        val stopped = assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
+        assertEquals(GuidedPromptsDe.STOP_INTERRUPTED, stopped.messageDe)
+        assertEquals(1, stopped.outcomes.size)
+        // 40 s of samples: no auto-advance, no pause, no next attempt, nothing spoken.
+        val events = feed(c, GuidedTraceBuilder(t0S = t + 0.1).quiet(40.0).build())
+        assertTrue(events.isEmpty(), "interrupted session must stay silent, got $events")
+        assertIs<GuidedSessionConductor.SessionPhase.Stopped>(c.phase)
+    }
+
+    @Test
+    fun releaseWaitsForMinimumAndSettledPressure() {
+        val c = conductor()
+        c.confirmPreparation()
+        val box = GuidedTraceBuilder().boxCheck().build()
+        feed(c, box)
+        assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
+        // Pressure is back at baseline right away, but the release lasts at least BOX_RELEASE_MIN_S.
+        feed(c, GuidedTraceBuilder(t0S = endOfTrace(box) + 0.025).quiet(3.0).build())
+        assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
+        feed(c, GuidedTraceBuilder(t0S = endOfTrace(box) + 3.025).quiet(4.0).build())
+        val p = assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
+        assertEquals(0, p.attemptIndex)
+    }
+
+    @Test
+    fun unsettledBoxStillStartsAttemptAfterReleaseTimeout() {
+        val c = conductor()
+        c.confirmPreparation()
+        val box = GuidedTraceBuilder().boxCheck().build()
+        feed(c, box)
+        assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
+        val t = endOfTrace(box) + 0.025
+        // Box never vents: residual overpressure stays well outside the zero tolerance.
+        feed(c, GuidedTraceBuilder(t0S = t).overpressure(8.0, 2.0).build())
+        assertIs<GuidedSessionConductor.SessionPhase.BoxRelease>(c.phase)
+        feed(c, GuidedTraceBuilder(t0S = t + 8.0).overpressure(3.0, 2.0).build())
+        assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
     }
 
     @Test

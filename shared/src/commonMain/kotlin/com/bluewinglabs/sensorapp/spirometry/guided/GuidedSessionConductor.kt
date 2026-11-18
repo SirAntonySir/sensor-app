@@ -14,6 +14,7 @@ import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import com.bluewinglabs.sensorapp.spirometry.store.AttemptMeta
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 import com.bluewinglabs.sensorapp.spirometry.store.correctionTauS
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
@@ -37,6 +38,9 @@ class GuidedSessionConductor(
     sealed interface SessionPhase {
         data object Preparation : SessionPhase
         data class BoxCheck(val phase: BoxCheckMachine.Phase, val instructionDe: String) : SessionPhase
+
+        /** After the box check: vent the residual hold pressure before attempt 0. */
+        data class BoxRelease(val instructionDe: String) : SessionPhase
         data class InAttempt(
             val attemptIndex: Int,
             val phase: GuidedAttemptMachine.Phase,
@@ -72,6 +76,10 @@ class GuidedSessionConductor(
     private val pending = mutableListOf<PromptEvent>()
     private var closingAnnounced = false
     private var feedbackStartNs = -1L
+    private var interrupted = false
+    private var releaseBaselineHpa = 0.0
+    private var releaseStartNs = -1L
+    private var releaseSettleStartNs = -1L
 
     private var machine: GuidedAttemptMachine? = null
     private val outcomes = mutableListOf<AttemptOutcome>()
@@ -98,9 +106,11 @@ class GuidedSessionConductor(
     }
 
     fun onSample(s: SpiroSample): List<PromptEvent> {
+        if (interrupted) return emptyList()
         val events = drainPending()
         when (phase) {
             is SessionPhase.BoxCheck -> events += stepBoxCheck(s)
+            is SessionPhase.BoxRelease -> stepRelease(s)
             is SessionPhase.InAttempt -> {
                 val m = machine ?: return events
                 events += m.onSample(s)
@@ -124,15 +134,47 @@ class GuidedSessionConductor(
         val bc = boxCheck ?: return emptyList()
         val events = bc.onSample(s)
         val result = bc.result
-        if (bc.phase == BoxCheckMachine.Phase.Done && result != null) {
-            sessionId?.let { store.saveBoxCheck(it, result.samples, result.meta) }
-            leakTauS = result.meta.correctionTauS()
-            boxCheck = null
-            startAttempt()
-        } else {
+        if (bc.phase != BoxCheckMachine.Phase.Done || result == null) {
             phase = SessionPhase.BoxCheck(bc.phase, bc.instructionDe)
+            return events
         }
-        return events
+        sessionId?.let { store.saveBoxCheck(it, result.samples, result.meta) }
+        leakTauS = result.meta.correctionTauS()
+        boxCheck = null
+        // The verdict and the release instruction go out as ONE utterance: separate
+        // interrupting Says would flush each other in the player.
+        val verdicts = setOf(
+            GuidedPromptsDe.BOX_CHECK_OK,
+            GuidedPromptsDe.BOX_CHECK_LEAKY,
+            GuidedPromptsDe.BOX_CHECK_FAILED,
+        )
+        val verdict = events.firstOrNull { it is PromptEvent.Say && it.textDe in verdicts } as PromptEvent.Say?
+        val text = listOfNotNull(verdict?.textDe, GuidedPromptsDe.BOX_CHECK_RELEASE).joinToString(" ")
+        releaseBaselineHpa = result.meta.baselineHpa
+        releaseStartNs = s.timestampNs
+        releaseSettleStartNs = -1L
+        phase = SessionPhase.BoxRelease(GuidedPromptsDe.BOX_CHECK_RELEASE)
+        return events.filterNot { it == verdict } + PromptEvent.Say(text)
+    }
+
+    /**
+     * The hold leaves the closed box over ambient (slow decay in a tight box), which would
+     * skew attempt 0's start gesture and zeroing. Wait until the pressure is back at the
+     * box-check baseline, or give up after a timeout (never trap the user in the box).
+     */
+    private fun stepRelease(s: SpiroSample) {
+        val tol = GuidedTuning.ZERO_TOLERANCE_FRACTION * (referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA)
+        if (abs(s.pressureHpa - releaseBaselineHpa) < tol) {
+            if (releaseSettleStartNs < 0) releaseSettleStartNs = s.timestampNs
+        } else {
+            releaseSettleStartNs = -1L
+        }
+        val elapsedS = (s.timestampNs - releaseStartNs) / 1e9
+        val settled = releaseSettleStartNs >= 0 &&
+            (s.timestampNs - releaseSettleStartNs) / 1e9 >= GuidedTuning.BOX_RELEASE_SETTLE_S
+        if ((settled && elapsedS >= GuidedTuning.BOX_RELEASE_MIN_S) || elapsedS >= GuidedTuning.BOX_RELEASE_TIMEOUT_S) {
+            startAttempt()
+        }
     }
 
     private fun stepFeedback(s: SpiroSample) {
@@ -264,19 +306,35 @@ class GuidedSessionConductor(
         phase = end
         if (closingAnnounced) return
         closingAnnounced = true
-        if (end is SessionPhase.Stopped) pending += PromptEvent.Say(end.messageDe)
-        pending += PromptEvent.Say(GuidedPromptsDe.SESSION_DONE)
+        // One utterance: two interrupting Says would let SESSION_DONE flush the reason.
+        val text = if (end is SessionPhase.Stopped) {
+            "${end.messageDe} ${GuidedPromptsDe.SESSION_DONE}"
+        } else {
+            GuidedPromptsDe.SESSION_DONE
+        }
+        pending += PromptEvent.Say(text)
     }
 
     /**
-     * External interruption (call, onStop): persist what we have, land in Feedback.
-     * No-op outside an attempt (e.g. during the box check).
+     * External interruption (call, app to background): ends the session. A running attempt
+     * is persisted first; an unfinished box check is not saved. Nothing is spoken (the app is
+     * in the background) and later samples are ignored, so nothing runs on unattended.
+     * No-op before the session started or after it ended.
      */
     fun abortAttempt() {
-        val m = machine ?: return
-        if (phase !is SessionPhase.InAttempt) return
-        phase = finishAttempt(m.result ?: m.snapshotResult())
+        when (phase) {
+            is SessionPhase.InAttempt -> machine?.let { m -> finishAttempt(m.result ?: m.snapshotResult()) }
+            is SessionPhase.BoxCheck, is SessionPhase.BoxRelease,
+            is SessionPhase.Feedback, is SessionPhase.Pause,
+            -> Unit
+            else -> return
+        }
         machine = null
+        boxCheck = null
+        pending.clear()
+        closingAnnounced = true
+        interrupted = true
+        phase = SessionPhase.Stopped(GuidedPromptsDe.STOP_INTERRUPTED, outcomes.toList())
     }
 
     private fun stepPause(s: SpiroSample): List<PromptEvent> {

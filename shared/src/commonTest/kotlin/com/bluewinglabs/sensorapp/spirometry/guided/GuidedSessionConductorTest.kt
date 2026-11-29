@@ -289,7 +289,7 @@ class GuidedSessionConductorTest {
         assertEquals(1, store(io).sessions().size)
         assertNotNull(c.sessionId)
         val first = c.onSample(SpiroSample(0L, 1000.0))
-        assertTrue(PromptEvent.Say(GuidedPromptsDe.ZEROING) in first, "zeroing must be announced")
+        assertTrue(PromptEvent.Say(GuidedPromptsDe.BOX_CLOSE) in first, "closing the box must be announced first")
     }
 
     @Test
@@ -319,7 +319,7 @@ class GuidedSessionConductorTest {
         val io = FakeSpiroFileIo()
         val c = conductor(io, referencePeakHpa = 15.0)
         c.confirmPreparation()
-        feed(c, GuidedTraceBuilder().quiet(3.0).overpressure(2.5, 2.5).decay(3.0, 2.5, 0.2).build())
+        feed(c, GuidedTraceBuilder().quiet(8.5).overpressure(2.5, 2.5).decay(3.0, 2.5, 0.2).build())
         assertEquals(BoxCheckStatus.Ok, store(io).session(assertNotNull(c.sessionId))?.boxCheck?.status)
     }
 
@@ -418,7 +418,7 @@ class GuidedSessionConductorTest {
 
     /** Box check that ends right as the hold is over (the release step has just begun). */
     private fun boxCheckUntilRelease() =
-        GuidedTraceBuilder().quiet(3.0).overpressure(2.5, 3.0).decay(1.0, 3.0, 0.2).build()
+        GuidedTraceBuilder().quiet(8.5).overpressure(2.5, 3.0).decay(1.0, 3.0, 0.2).build()
 
     @Test
     fun releaseWaitsForTheAnnouncementAndSettledPressure() {

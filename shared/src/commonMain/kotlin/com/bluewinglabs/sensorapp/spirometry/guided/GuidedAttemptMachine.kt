@@ -95,7 +95,7 @@ class GuidedAttemptMachine(
     private var forcedInhaleEnteredNs = -1L
     private var forcedInhaleStartNs: Long? = null
     private var forcedInhaleEndNs: Long? = null
-    private var sawSuction = false
+    private var peakSuction = 0.0
     private var nearZeroSinceNs = -1L
     private var recoveryEnteredNs = -1L
 
@@ -259,18 +259,19 @@ class GuidedAttemptMachine(
     private fun enterForcedInhale(s: SpiroSample) {
         forcedInhaleEnteredNs = s.timestampNs
         runStartNs = -1L
-        sawSuction = false
+        peakSuction = 0.0
         nearZeroSinceNs = -1L
         phase = Phase.ForcedInhale(0.0)
     }
 
     /**
-     * Ends on the PRESSURE returning to ambient, not on the flow: taking the mouth off snaps
-     * the suction to zero, which q reads as a positive spike, never as a new exhale.
+     * Waits for the inhale (FORCED_INHALE_WAIT_S), then ends on the PRESSURE: once the suction
+     * stayed below INHALE_END_PEAK_FRACTION of its own peak (inhale stopped or mouth off). The
+     * flow is not used for the end: taking the mouth off snaps the suction back, which q reads
+     * as a positive spike, and the last part of the suction creeps back over seconds.
      */
     private fun stepForcedInhale(s: SpiroSample, q: Double, events: MutableList<PromptEvent>) {
         val over = s.pressureHpa - zeroBaseline
-        val band = GuidedTuning.INHALE_NEAR_ZERO_FRACTION * refPeak
         val start = forcedInhaleStartNs
         if (start == null) {
             if (sustained(q < -GuidedTuning.INHALE_FLOW_FRACTION * refPeak, s, GuidedTuning.FLOW_CONFIRM_S)) {
@@ -282,8 +283,8 @@ class GuidedAttemptMachine(
         }
         val since = (s.timestampNs - start) / 1e9
         phase = Phase.ForcedInhale(since)
-        if (over < -band) sawSuction = true
-        if (sawSuction && abs(over) < band) {
+        if (-over > peakSuction) peakSuction = -over
+        if (peakSuction > 0.0 && -over < GuidedTuning.INHALE_END_PEAK_FRACTION * peakSuction) {
             if (nearZeroSinceNs < 0) nearZeroSinceNs = s.timestampNs
         } else {
             nearZeroSinceNs = -1L

@@ -101,7 +101,6 @@ class GuidedSessionConductor(
         val bc = BoxCheckMachine()
         boxCheck = bc
         phase = SessionPhase.BoxCheck(bc.phase, bc.instructionDe)
-        pending += PromptEvent.Say(GuidedPromptsDe.ZEROING)
     }
 
     private fun startAttempt() {

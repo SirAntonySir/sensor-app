@@ -28,6 +28,7 @@ object GuidedPromptsDe {
     const val PREPARATION =
         "Aufrecht hinsetzen, Box schließen. Durch das Mundstück nur pusten und kräftig einatmen, " +
             "sonst den Mund weglassen. Beim forcierten Manöver kann Schwindel auftreten."
+    const val BOX_CLOSE = "Box jetzt schließen. Der Box-Check beginnt gleich."
     const val ZEROING = "Kurz die Luft anhalten — zwei Sekunden Nullabgleich."
 
     // Open-circuit manoeuvre (field 2026-11-29): calm and deep breathing happen off the
@@ -85,6 +86,12 @@ object GuidedTuning {
     // The box check is a gentle blow (field: ~2.5 hPa), so its bar and zeroing use this fixed
     // reference rather than the session's forced-blow reference peak (~15 hPa).
     const val BOX_CHECK_REF_HPA = 5.0
+
+    // After "Los geht's" the lid is still being closed (field 2026-11-29: ±0.35 hPa 2-3 s after
+    // the tap). The box check waits at least this long and for a quiet stretch before zeroing.
+    const val BOX_SETTLE_MIN_S = 5.0
+    const val BOX_SETTLE_QUIET_S = 2.0
+    const val BOX_SETTLE_MAX_S = 20.0 // never settles -> start the box check anyway
     const val BOX_CHECK_HOLD_MAX_S = 10.0 // cap on the hold, measured from hold start
     const val BOX_CHECK_BLOW_TIMEOUT_S = 15.0 // no start gesture by then -> box check skipped
     const val BOX_CHECK_ZERO_TIMEOUT_S = 10.0 // zeroing never settled (breathing/noise) -> box check skipped
@@ -104,10 +111,14 @@ object GuidedTuning {
     const val EXHALE_END_PEAK_FRACTION = 0.03 // |q| below this share of the blow's peak q ...
     const val EXHALE_QUIET_S = 1.0 // ... for this long = flow stopped
     const val EXHALE_MAX_S = 20.0 // safety net only; the breath ends the exhale
-    const val INHALE_NEAR_ZERO_FRACTION = 0.05 // |p| band (of refPeak) = inhale over / mouth off
+
+    // The inhale through the vent takes 6-9 s and the suction then creeps back to zero over
+    // seconds (field 2026-11-29). It is over once the suction stayed below this share of its
+    // own peak for INHALE_SETTLE_S (inhale stopped or mouth off).
+    const val INHALE_END_PEAK_FRACTION = 0.2
     const val INHALE_SETTLE_S = 0.3
-    const val FORCED_INHALE_WAIT_S = 5.0 // no inhale by then -> Recovery, attempt kept
-    const val FORCED_INHALE_MAX_S = 8.0
+    const val FORCED_INHALE_WAIT_S = 20.0 // the phone waits for the inhale; none by then -> Recovery
+    const val FORCED_INHALE_MAX_S = 30.0 // safety net only
 
     // Box-check zeroing still waits this long for its announcement.
     const val INSTRUCTION_GRACE_S = 3.0

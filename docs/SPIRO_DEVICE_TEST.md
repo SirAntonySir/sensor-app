@@ -35,6 +35,8 @@ inhale right after it. UI and prompt texts below are German and quoted verbatim 
 ## 3. What the person hears and does, in order
 
 1. **Box check** (mouthpiece sealed):
+   - "Box jetzt schließen. Der Box-Check beginnt gleich." Close the lid now; the check waits
+     at least 5 s and for 2 s of quiet pressure (at most 20 s) so the lid does not skew it.
    - "Kurz die Luft anhalten — zwei Sekunden Nullabgleich."
    - "Box-Check: gleichmäßig in das Mundstück pusten, bis der Balken voll ist."
    - "Stopp — Luft anhalten, Lippen am Mundstück lassen." Stop blowing; the box empties
@@ -53,7 +55,8 @@ inhale right after it. UI and prompt texts below are German and quoted verbatim 
    - While blowing: "Weiter pusten! Weiter!" every 1.5 s. The blow lasts as long as air
      comes — it ends when you breathe in through the mouthpiece or 1 s after the flow stops.
    - "Und jetzt sofort kräftig einatmen!" (only if you did not already start inhaling).
-     The inhale ends when it stops or the mouth comes off.
+     The phone waits up to 20 s for the inhale. It ends on the pressure: once the suction is
+     below 20 % of its peak (inhale stopped or mouth off) — no fixed time limit (30 s safety net).
    - "Mund weg vom Mundstück und ruhig weiteratmen." (5 s)
    - Spoken verdict "Versuch N akzeptabel." / "Versuch N verworfen: <reason>", auto-advance
      after 8 s, then "Kurze Pause — gleich geht es weiter." and the next attempt.

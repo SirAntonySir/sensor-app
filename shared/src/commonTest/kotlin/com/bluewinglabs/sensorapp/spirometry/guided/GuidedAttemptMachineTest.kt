@@ -104,7 +104,7 @@ class GuidedAttemptMachineTest {
         val m = machine()
         val b = armed().quiet(2.0).ventSteady(6.0, 3.0)
         val blowEndS = b.nowS
-        val events = feed(m, b.ventQuiet(15.0).build())
+        val events = feed(m, b.ventQuiet(GuidedTuning.FORCED_INHALE_WAIT_S + 8.0).build())
         val r = assertNotNull(m.result)
         assertEquals(blowEndS, assertNotNull(r.exhaleEndNs) / 1e9, 0.3)
         assertNull(r.forcedInhaleStartNs)
@@ -123,6 +123,40 @@ class GuidedAttemptMachineTest {
         assertEquals(blowEndS, assertNotNull(r.exhaleEndNs) / 1e9, 0.3)
         assertNotNull(r.forcedInhaleEndNs)
         assertEquals(GuidedAttemptMachine.Phase.Done, m.phase)
+    }
+
+    @Test
+    fun longInhaleIsNotCutAtEightSeconds() {
+        val m = machine()
+        val b = armed().quiet(2.0).ventSteady(6.0, 3.0)
+        val inhaleStartS = b.nowS
+        b.ventFlow(10.0) { -2.0 }
+        val inhaleEndS = b.nowS
+        feed(m, b.ventQuiet(8.0).build())
+        val r = assertNotNull(m.result)
+        assertEquals(inhaleStartS, assertNotNull(r.forcedInhaleStartNs) / 1e9, 0.3)
+        assertEquals(inhaleEndS, assertNotNull(r.forcedInhaleEndNs) / 1e9, 0.4)
+    }
+
+    @Test
+    fun inhaleEndIgnoresTheSlowTailAfterTheMouthComesOff() {
+        val m = machine()
+        val b = armed().quiet(2.0).ventSteady(6.0, 3.0).ventFlow(6.0) { -3.0 }
+        val mouthOffS = b.nowS
+        // Field 2026-11-29: the suction snaps most of the way back, then creeps to zero over seconds.
+        feed(m, b.decay(4.0, -2.0, 1.5).quiet(8.0).build())
+        val r = assertNotNull(m.result)
+        assertEquals(mouthOffS, assertNotNull(r.forcedInhaleEndNs) / 1e9, 1.0)
+    }
+
+    @Test
+    fun waitsForALateInhale() {
+        val m = machine()
+        val b = armed().quiet(2.0).ventSteady(6.0, 3.0).ventQuiet(10.0)
+        val inhaleStartS = b.nowS
+        feed(m, b.ventFlow(4.0) { -2.0 }.ventQuiet(8.0).build())
+        val r = assertNotNull(m.result)
+        assertEquals(inhaleStartS, assertNotNull(r.forcedInhaleStartNs) / 1e9, 0.3)
     }
 
     @Test

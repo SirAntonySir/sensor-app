@@ -18,6 +18,7 @@ data class BoxCheckResult(val samples: List<SpiroSample>, val meta: BoxCheckMeta
  */
 class BoxCheckMachine {
     sealed interface Phase {
+        data object Settling : Phase
         data class Zeroing(val progress: Double) : Phase
         data class Blow(val progress: Double) : Phase
         data class Hold(val progress: Double) : Phase
@@ -42,14 +43,18 @@ class BoxCheckMachine {
     private var holdEnteredNs = -1L
     private var holdMaxOver = 0.0
     private var releasedSinceNs = -1L
+    private var settleStartNs = -1L
+    private var quietSinceNs = -1L
+    private val settleWindow = mutableListOf<Double>()
 
-    var phase: Phase = Phase.Zeroing(0.0)
+    var phase: Phase = Phase.Settling
         private set
     var result: BoxCheckResult? = null
         private set
 
     val instructionDe: String
         get() = when (phase) {
+            Phase.Settling -> GuidedPromptsDe.BOX_CLOSE
             is Phase.Zeroing -> GuidedPromptsDe.ZEROING
             is Phase.Blow -> GuidedPromptsDe.BOX_CHECK_BLOW
             is Phase.Hold -> GuidedPromptsDe.BOX_CHECK_HOLD
@@ -62,12 +67,35 @@ class BoxCheckMachine {
         val gestureFull = startGesture.onSample(s.timestampNs, s.pressureHpa)
         val events = mutableListOf<PromptEvent>()
         when (phase) {
+            Phase.Settling -> stepSettling(s, events)
             is Phase.Zeroing -> stepZeroing(s, events)
             is Phase.Blow -> stepBlow(s, gestureFull, events)
             is Phase.Hold -> stepHold(s, events)
             Phase.Done -> Unit
         }
         return events
+    }
+
+    /** Lets the lid settle: zeroing starts only after BOX_SETTLE_MIN_S and a quiet stretch. */
+    private fun stepSettling(s: SpiroSample, events: MutableList<PromptEvent>) {
+        if (settleStartNs < 0) {
+            settleStartNs = s.timestampNs
+            quietSinceNs = s.timestampNs
+            events += PromptEvent.Say(GuidedPromptsDe.BOX_CLOSE)
+        }
+        val tol = GuidedTuning.ZERO_TOLERANCE_FRACTION * refPeak
+        if (settleWindow.isNotEmpty() && abs(s.pressureHpa - settleWindow.average()) > tol) {
+            settleWindow.clear()
+            quietSinceNs = s.timestampNs
+        }
+        settleWindow += s.pressureHpa
+        val elapsedS = (s.timestampNs - settleStartNs) / 1e9
+        val quietS = (s.timestampNs - quietSinceNs) / 1e9
+        val settled = elapsedS >= GuidedTuning.BOX_SETTLE_MIN_S && quietS >= GuidedTuning.BOX_SETTLE_QUIET_S
+        if (settled || elapsedS >= GuidedTuning.BOX_SETTLE_MAX_S) {
+            phase = Phase.Zeroing(0.0)
+            events += PromptEvent.Say(GuidedPromptsDe.ZEROING)
+        }
     }
 
     private fun stepZeroing(s: SpiroSample, events: MutableList<PromptEvent>) {

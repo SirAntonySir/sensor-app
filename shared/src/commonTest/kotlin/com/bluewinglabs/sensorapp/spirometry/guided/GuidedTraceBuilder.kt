@@ -50,8 +50,8 @@ class GuidedTraceBuilder(
     fun decay(durationS: Double, startHpa: Double, tauS: Double) =
         segment(durationS) { te -> baselineHpa + startHpa * exp(-te / tauS) }
 
-    /** Hands-free box check: quiet 3 s, 2.5 s blow at 3 hPa, then the vent decay (6 s). */
-    fun boxCheck(tauS: Double = 0.2) = quiet(3.0).overpressure(2.5, 3.0).decay(6.0, 3.0, tauS)
+    /** Hands-free box check: lid settles and zeroing (8.5 s quiet), 2.5 s blow at 3 hPa, then the vent decay (6 s). */
+    fun boxCheck(tauS: Double = 0.2) = quiet(8.5).overpressure(2.5, 3.0).decay(6.0, 3.0, tauS)
 
     /** Mouth flow [flowLs] (L/s, + = into the box) through the vent for [durationS]. */
     fun ventFlow(

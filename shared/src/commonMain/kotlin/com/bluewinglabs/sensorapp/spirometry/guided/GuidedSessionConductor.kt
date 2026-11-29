@@ -146,7 +146,7 @@ class GuidedSessionConductor(
         // interrupting Says would flush each other in the player.
         val verdicts = setOf(
             GuidedPromptsDe.BOX_CHECK_OK,
-            GuidedPromptsDe.BOX_CHECK_LEAKY,
+            GuidedPromptsDe.BOX_CHECK_BLOCKED,
             GuidedPromptsDe.BOX_CHECK_FAILED,
         )
         val verdict = events.firstOrNull { it is PromptEvent.Say && it.textDe in verdicts } as PromptEvent.Say?

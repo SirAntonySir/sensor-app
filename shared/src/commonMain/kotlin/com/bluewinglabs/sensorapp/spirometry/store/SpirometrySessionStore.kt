@@ -37,7 +37,8 @@ data class AttemptMeta(
 )
 
 @Serializable
-enum class BoxCheckStatus { Ok, Leaky, PoorFit, NoBlow }
+// Leaky: legacy (analysis <= v6) verdict, kept so old session files still decode.
+enum class BoxCheckStatus { Ok, Blocked, Leaky, PoorFit, NoBlow }
 
 @Serializable
 data class BoxCheckMeta(

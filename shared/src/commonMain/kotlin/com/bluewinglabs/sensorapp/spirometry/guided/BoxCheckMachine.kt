@@ -12,8 +12,9 @@ data class BoxCheckResult(val samples: List<SpiroSample>, val meta: BoxCheckMeta
 
 /**
  * Hands-free box check, run once per session before the first attempt: 2 s zeroing, blow
- * until the start-gesture bar is full, then hold (no blowing, lips sealed) while the pressure
- * decays; the decay gives the leak time constant. Driven purely by sample timestamps.
+ * until the start-gesture bar is full, then hold (lips sealed) until the box has emptied
+ * through its vent; the release decay gives the vent time constant (flow-meter box, v7).
+ * Driven purely by sample timestamps.
  */
 class BoxCheckMachine(referencePeakHpa: Double?) {
     sealed interface Phase {
@@ -23,11 +24,7 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
         data object Done : Phase
     }
 
-    private companion object {
-        const val PEAK_FRACTION = 0.98
-    }
-
-    private val refPeak = referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA
+    private val refPeak = referencePeakHpa ?: GuidedTuning.BOX_CHECK_REF_FALLBACK_HPA
 
     // Fed from the first sample so its slow baseline is ambient when the blow starts.
     private val startGesture = StartGestureDetector(GuidedTuning.GESTURE_FRACTION * refPeak)
@@ -42,8 +39,8 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
     private var zeroCount = 0
     private var blowEnteredNs = -1L
     private var holdEnteredNs = -1L
-    private var holdPeakNs = -1L
     private var holdMaxOver = 0.0
+    private var releasedSinceNs = -1L
 
     var phase: Phase = Phase.Zeroing(0.0)
         private set
@@ -113,7 +110,6 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
     private fun stepBlow(s: SpiroSample, gestureFull: Boolean, events: MutableList<PromptEvent>) {
         if (gestureFull) {
             holdEnteredNs = s.timestampNs
-            holdPeakNs = s.timestampNs
             holdMaxOver = s.pressureHpa - zeroBaseline
             holdSamples += s
             phase = Phase.Hold(0.0)
@@ -132,26 +128,29 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
         holdSamples += s
         val over = s.pressureHpa - zeroBaseline
         if (over > holdMaxOver) holdMaxOver = over
-        // Peak = last sample within 2 % of the maximum so far (same rule as LeakModel.fitTau).
-        if (over >= PEAK_FRACTION * holdMaxOver) holdPeakNs = s.timestampNs
-        val sincePeakS = (s.timestampNs - holdPeakNs) / 1e9
+        if (over < GuidedTuning.VENT_RELEASED_FRACTION * holdMaxOver) {
+            if (releasedSinceNs < 0) releasedSinceNs = s.timestampNs
+        } else {
+            releasedSinceNs = -1L
+        }
+        val releasedS = if (releasedSinceNs < 0) 0.0 else (s.timestampNs - releasedSinceNs) / 1e9
         val sinceHoldS = (s.timestampNs - holdEnteredNs) / 1e9
-        if (sincePeakS < GuidedTuning.LEAK_HOLD_S && sinceHoldS < GuidedTuning.BOX_CHECK_HOLD_MAX_S) {
-            phase = Phase.Hold(min(1.0, sincePeakS / GuidedTuning.LEAK_HOLD_S))
+        if (releasedS < GuidedTuning.VENT_RELEASED_S && sinceHoldS < GuidedTuning.BOX_CHECK_HOLD_MAX_S) {
+            phase = Phase.Hold(min(1.0, sinceHoldS / GuidedTuning.BOX_CHECK_HOLD_MAX_S))
             return
         }
-        val fit = LeakModel.fitTau(holdSamples, zeroBaseline)
+        val fit = LeakModel.fitVentTau(holdSamples, zeroBaseline)
         val status = when {
-            LeakModel.usable(fit) -> BoxCheckStatus.Ok
-            fit != null && fit.tauS < GuidedTuning.LEAK_MIN_TAU_S && fit.r2 >= GuidedTuning.LEAK_MIN_R2 ->
-                BoxCheckStatus.Leaky
+            fit == null || fit.r2 < GuidedTuning.VENT_MIN_R2 -> BoxCheckStatus.PoorFit
+            fit.tauS > GuidedTuning.VENT_TAU_MAX_S -> BoxCheckStatus.Blocked
+            fit.tauS >= GuidedTuning.VENT_TAU_MIN_S -> BoxCheckStatus.Ok
             else -> BoxCheckStatus.PoorFit
         }
         finish(status, fit)
         events += PromptEvent.Say(
             when (status) {
                 BoxCheckStatus.Ok -> GuidedPromptsDe.BOX_CHECK_OK
-                BoxCheckStatus.Leaky -> GuidedPromptsDe.BOX_CHECK_LEAKY
+                BoxCheckStatus.Blocked -> GuidedPromptsDe.BOX_CHECK_BLOCKED
                 else -> GuidedPromptsDe.BOX_CHECK_FAILED
             },
         )

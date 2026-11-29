@@ -4,9 +4,6 @@ import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -31,7 +28,7 @@ class LeakModelTest {
     @Test
     fun fitRejectsReInhale() {
         val s = trace(3.0) { t -> if (t < 1.0) 1000.0 + 8.0 * exp(-t / 6.0) else 999.0 }
-        assertFalse(LeakModel.usable(LeakModel.fitTau(s, 1000.0)))
+        assertNull(LeakModel.fitTau(s, 1000.0))
     }
 
     @Test
@@ -41,10 +38,26 @@ class LeakModelTest {
     }
 
     @Test
-    fun usableRequiresMinTauAndR2() {
-        assertFalse(LeakModel.usable(LeakFit(2.0, 0.99)))
-        assertFalse(LeakModel.usable(LeakFit(6.0, 0.5)))
-        assertTrue(LeakModel.usable(LeakFit(6.0, 0.95)))
-        assertFalse(LeakModel.usable(null))
+    fun ventFitFindsTheFastDropAfterAHeldPressure() {
+        // 1.5 s of slowly sagging "hold" (lung air through the vent), then the release:
+        // a 0.2 s vent decay that hands over to a slow 25 % tail.
+        val s = trace(4.0) { t ->
+            when {
+                t < 1.5 -> 1000.0 + 3.0 - 0.3 * t
+                else -> {
+                    val te = t - 1.5
+                    1000.0 + 2.55 * (0.75 * exp(-te / 0.2) + 0.25 * exp(-te / 1.5))
+                }
+            }
+        }
+        val fit = assertNotNull(LeakModel.fitVentTau(s, 1000.0))
+        assertTrue(abs(fit.tauS - 0.2) / 0.2 < 0.3, "tau=${fit.tauS}")
+    }
+
+    @Test
+    fun ventFitOnASlowDecayReportsTheLargeTau() {
+        val s = trace(6.0) { t -> if (t < 1.0) 1003.0 else 1000.0 + 3.0 * exp(-(t - 1.0) / 2.0) }
+        val fit = assertNotNull(LeakModel.fitVentTau(s, 1000.0))
+        assertTrue(fit.tauS > 1.0, "tau=${fit.tauS}")
     }
 }

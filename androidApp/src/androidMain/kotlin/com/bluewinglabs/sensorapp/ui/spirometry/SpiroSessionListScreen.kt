@@ -38,9 +38,10 @@ import java.util.Date
 
 internal fun boxCheckLabel(boxCheck: BoxCheckMeta?): String = when (boxCheck?.status) {
     null -> "kein Box-Check"
-    BoxCheckStatus.Ok -> "Box dicht"
-    BoxCheckStatus.Leaky -> "Box undicht"
-    BoxCheckStatus.PoorFit, BoxCheckStatus.NoBlow -> "ohne Leck-Korrektur"
+    BoxCheckStatus.Ok -> "Belüftung frei"
+    BoxCheckStatus.Blocked -> "Belüftung zu langsam"
+    BoxCheckStatus.Leaky -> "Box undicht (alt)"
+    BoxCheckStatus.PoorFit, BoxCheckStatus.NoBlow -> "Box-τ Standard"
 }
 
 internal fun formatSessionDate(epochMs: Long): String =

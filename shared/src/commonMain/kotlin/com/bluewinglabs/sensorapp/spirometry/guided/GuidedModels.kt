@@ -42,10 +42,10 @@ object GuidedPromptsDe {
     const val STOP_INTERRUPTED = "Messung unterbrochen."
     const val BOX_CHECK_BLOW = "Box-Check: gleichmäßig in das Mundstück pusten, bis der Balken voll ist."
     const val BOX_CHECK_HOLD = "Stopp — Luft anhalten, Lippen am Mundstück lassen."
-    const val BOX_CHECK_OK = "Die Box ist dicht genug."
-    const val BOX_CHECK_LEAKY =
-        "Die Box verliert schnell Luft. Deckel und Mundstück prüfen. Die Messung läuft trotzdem weiter."
-    const val BOX_CHECK_FAILED = "Box-Check nicht gelungen — die Messung läuft ohne Leck-Korrektur weiter."
+    const val BOX_CHECK_OK = "Das Belüftungsloch ist frei."
+    const val BOX_CHECK_BLOCKED =
+        "Die Box entlüftet zu langsam — ist das Loch frei? Die Messung läuft trotzdem weiter."
+    const val BOX_CHECK_FAILED = "Box-Check nicht gelungen — die Messung läuft mit Standardwerten weiter."
     const val BOX_CHECK_RELEASE =
         "Kurz den Mund vom Mundstück nehmen, damit die Box Luft ablässt, dann das Mundstück wieder fest umschließen."
     const val SESSION_DONE = "Messung beendet. Du kannst die Box jetzt öffnen."
@@ -62,10 +62,22 @@ object GuidedTuning {
     const val GESTURE_HOLD_S = 2.0 // §4: 2 s sustained overpressure
     const val GESTURE_DRAIN_PER_S = 0.5 // §4: bar drains gradually (empty in 2 s)
     const val GESTURE_EMA_TAU_S = 20.0 // slow ambient-tracking baseline
-    const val LEAK_MIN_TAU_S = 3.0 // below this the box leaks too fast to correct
-    const val LEAK_MIN_R2 = 0.9 // minimum log-linear fit quality for a correction
-    const val LEAK_SETTLE_S = 0.3 // skip this long after the plateau before fitting
-    const val LEAK_HOLD_S = 4.5 // box-check hold: decay time after the pressure peak
+    const val LEAK_SETTLE_S = 0.3 // slow-decay fallback fit: skip this long after the plateau
+
+    // Vent verdict (flow-meter box, field 2026-11-29: tau ~0.2 s). Above the band the vent
+    // is (partly) blocked; the fit only needs to be roughly exponential.
+    const val VENT_TAU_MIN_S = 0.03
+    const val VENT_TAU_MAX_S = 1.0
+    const val VENT_MIN_R2 = 0.8
+
+    // Box-check hold ends once the pressure stayed below this share of the hold maximum
+    // for VENT_RELEASED_S (the person released and the vent emptied the box).
+    const val VENT_RELEASED_FRACTION = 0.15
+    const val VENT_RELEASED_S = 0.5
+
+    // The box check is a gentle blow (field: ~2.5 hPa), so its start gesture keeps the old
+    // 5 hPa reference even after REF_PEAK_FALLBACK_HPA rose to the forced-blow scale.
+    const val BOX_CHECK_REF_FALLBACK_HPA = 5.0
     const val BOX_CHECK_HOLD_MAX_S = 10.0 // cap on the hold, measured from hold start
     const val BOX_CHECK_BLOW_TIMEOUT_S = 15.0 // no start gesture by then -> box check skipped
     const val BOX_CHECK_ZERO_TIMEOUT_S = 10.0 // zeroing never settled (breathing/noise) -> box check skipped

@@ -16,12 +16,12 @@ class BoxCheckMachineTest {
     }
 
     @Test
-    fun tightBoxGivesOkWithTau() {
-        val (m, events) = run(GuidedTraceBuilder().boxCheck(tauS = 8.0).build())
+    fun freeVentGivesOkWithTau() {
+        val (m, events) = run(GuidedTraceBuilder().boxCheck(tauS = 0.2).build())
         assertEquals(BoxCheckMachine.Phase.Done, m.phase)
         val meta = assertNotNull(m.result).meta
         assertEquals(BoxCheckStatus.Ok, meta.status)
-        assertEquals(8.0, assertNotNull(meta.tauS), 0.8)
+        assertEquals(0.2, assertNotNull(meta.tauS), 0.06)
         assertEquals(1000.0, meta.baselineHpa, 0.01)
         assertTrue(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_HOLD) in events)
         assertEquals(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_OK), events.last())
@@ -30,12 +30,12 @@ class BoxCheckMachineTest {
     @Test
     fun continuedBlowingAfterBarFullStillFitsFromThePeak() {
         // Bar fills at ~2 s into the 4.5 s blow; the person keeps blowing 2 s more, then holds.
-        val trace = GuidedTraceBuilder().quiet(3.0).overpressure(4.5, 3.0).decay(6.0, 3.0, 8.0).build()
+        val trace = GuidedTraceBuilder().quiet(3.0).overpressure(4.5, 3.0).decay(3.0, 3.0, 0.2).build()
         val (m, _) = run(trace)
         assertEquals(BoxCheckMachine.Phase.Done, m.phase)
         val meta = assertNotNull(m.result).meta
         assertEquals(BoxCheckStatus.Ok, meta.status)
-        assertEquals(8.0, assertNotNull(meta.tauS), 0.8)
+        assertEquals(0.2, assertNotNull(meta.tauS), 0.06)
     }
 
     @Test
@@ -46,16 +46,25 @@ class BoxCheckMachineTest {
     }
 
     @Test
-    fun leakyBoxIsFlagged() {
-        val (m, events) = run(GuidedTraceBuilder().boxCheck(tauS = 1.5).build())
-        assertEquals(BoxCheckStatus.Leaky, assertNotNull(m.result).meta.status)
-        assertEquals(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_LEAKY), events.last())
+    fun blockedVentIsFlagged() {
+        val (m, events) = run(GuidedTraceBuilder().boxCheck(tauS = 2.0).build())
+        assertEquals(BoxCheckStatus.Blocked, assertNotNull(m.result).meta.status)
+        assertEquals(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_BLOCKED), events.last())
+    }
+
+    @Test
+    fun fieldBoxCheckMeasuresTheVentNotTheLungTail() {
+        val (m, _) = run(FieldBoxCheck20261129.samples())
+        assertEquals(BoxCheckMachine.Phase.Done, m.phase)
+        val meta = assertNotNull(m.result).meta
+        assertEquals(BoxCheckStatus.Ok, meta.status)
+        assertTrue(assertNotNull(meta.tauS) < 0.5, "tau=${meta.tauS}")
     }
 
     @Test
     fun reInhaleDuringHoldIsPoorFit() {
         val trace = GuidedTraceBuilder().quiet(3.0).overpressure(2.5, 3.0)
-            .decay(1.5, 3.0, 8.0).overpressure(4.0, -2.0).build()
+            .decay(0.1, 3.0, 2.0).overpressure(4.0, -2.0).build()
         val (m, events) = run(trace)
         assertEquals(BoxCheckStatus.PoorFit, assertNotNull(m.result).meta.status)
         assertEquals(PromptEvent.Say(GuidedPromptsDe.BOX_CHECK_FAILED), events.last())

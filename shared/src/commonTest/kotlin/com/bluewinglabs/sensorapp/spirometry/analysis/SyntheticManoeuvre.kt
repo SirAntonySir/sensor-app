@@ -41,7 +41,8 @@ object SyntheticManoeuvre {
         fvcL: Double = 4.0,
         pefLs: Double = 8.0,
         riseS: Double = 0.08,
-        dtS: Double = 0.025, // 40 Hz, like the real setup
+        // 40 Hz, like the real setup
+        dtS: Double = 0.025,
         kLPerHpaS: Double = 0.01,
         tauS: Double = 0.2,
         baselineHpa: Double = 1000.0,

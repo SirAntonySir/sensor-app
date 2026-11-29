@@ -8,7 +8,10 @@ import kotlin.test.assertNull
 
 private class FakeSpiroFileIo : SpiroFileIo {
     val files = mutableMapOf<String, String>()
-    override fun writeText(relativePath: String, text: String) { files[relativePath] = text }
+    override fun writeText(relativePath: String, text: String) {
+        files[relativePath] = text
+    }
+
     override fun readText(relativePath: String): String? = files[relativePath]
     override fun list(relativeDir: String): List<String> {
         val prefix = if (relativeDir.isEmpty()) "" else "$relativeDir/"
@@ -26,8 +29,12 @@ private class FakeSpiroFileIo : SpiroFileIo {
 class SpirometrySessionStoreTest {
     private val samples = listOf(SpiroSample(1L, 1000.0), SpiroSample(2L, 1000.5))
     private fun meta(index: Int) = AttemptMeta(
-        index = index, startedAtEpochMs = 100L + index, sensorSource = "mock",
-        deviceModel = "test", appVersion = "dev", analysisVersion = 1,
+        index = index,
+        startedAtEpochMs = 100L + index,
+        sensorSource = "mock",
+        deviceModel = "test",
+        appVersion = "dev",
+        analysisVersion = 1,
     )
 
     @Test

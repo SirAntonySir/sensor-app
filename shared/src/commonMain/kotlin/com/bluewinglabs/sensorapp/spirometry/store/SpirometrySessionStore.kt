@@ -36,8 +36,8 @@ data class AttemptMeta(
     val boxTauS: Double? = null,
 )
 
-@Serializable
 // Leaky: legacy (analysis <= v6) verdict, kept so old session files still decode.
+@Serializable
 enum class BoxCheckStatus { Ok, Blocked, Leaky, PoorFit, NoBlow }
 
 @Serializable

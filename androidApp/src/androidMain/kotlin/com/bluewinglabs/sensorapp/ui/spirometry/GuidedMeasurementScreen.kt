@@ -105,12 +105,14 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
             source.pressureFlow.collect { r ->
                 lastSampleAtMs = System.currentTimeMillis()
                 stalled = false
+                player.drainFinished().forEach(conductor::onSpeechFinished)
                 val events = conductor.onSample(SpiroSample(r.timestampNs, r.pressure))
                 player.play(events)
                 val p = conductor.phase
-                if (p is GuidedSessionConductor.SessionPhase.InAttempt &&
-                    p.phase is GuidedAttemptMachine.Phase.ForcedExhale
-                ) {
+                val attemptPhase = (p as? GuidedSessionConductor.SessionPhase.InAttempt)?.phase
+                val breathing = attemptPhase is GuidedAttemptMachine.Phase.ForcedExhale ||
+                    attemptPhase is GuidedAttemptMachine.Phase.ForcedInhale
+                if (breathing) {
                     liveLine.addLast(r.pressure.toFloat())
                     if (liveLine.size > 400) liveLine.removeFirst()
                 } else if (liveLine.isNotEmpty() && p !is GuidedSessionConductor.SessionPhase.InAttempt) {
@@ -207,57 +209,21 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 Text(p.instructionDe, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(24.dp))
                 when (val mp = p.phase) {
-                    is GuidedAttemptMachine.Phase.Ready ->
+                    is GuidedAttemptMachine.Phase.Prepare ->
                         LinearProgressIndicator(
-                            progress = { mp.progress.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                    is GuidedAttemptMachine.Phase.Zeroing ->
-                        LinearProgressIndicator(
-                            progress = { mp.progress.toFloat() },
+                            progress = { mp.zeroProgress.toFloat() },
                             modifier = Modifier.fillMaxWidth().height(8.dp),
                         )
-                    is GuidedAttemptMachine.Phase.Tidal -> {
-                        LinearProgressIndicator(
-                            progress = { mp.cycles.toFloat() / GuidedTuning.TIDAL_CYCLES },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                        Text("Atemzug ${mp.cycles + 1} von ${GuidedTuning.TIDAL_CYCLES}")
-                    }
-                    is GuidedAttemptMachine.Phase.MaxInhale -> {
-                        // Bar fills live with the inhale depth.
-                        LinearProgressIndicator(
-                            progress = { mp.progress.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                        Text("Einatmen, bis der Balken voll ist")
-                    }
+                    is GuidedAttemptMachine.Phase.Armed ->
+                        Text("Warte auf das Pusten … ${mp.waitedS.toInt()} s")
                     is GuidedAttemptMachine.Phase.ForcedExhale -> {
-                        LinearProgressIndicator(
-                            progress = {
-                                (mp.sinceStartS / GuidedTuning.LIVE_MIN_EXHALE_S)
-                                    .coerceIn(0.0, 1.0).toFloat()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                        Text("Pusten, bis der Balken voll ist — und weiter!")
-                        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-                            if (liveLine.size > 1) {
-                                val min = liveLine.min()
-                                val max = (liveLine.max() - min).coerceAtLeast(1f)
-                                val path = Path()
-                                liveLine.forEachIndexed { i, v ->
-                                    val x = size.width * i / (liveLine.size - 1)
-                                    val y = size.height * (1f - (v - min) / max)
-                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                }
-                                drawPath(path, Color(0xFF1B5E86), style = Stroke(width = 4f))
-                            }
-                        }
+                        LiveLine(liveLine)
                         Text("${(mp.sinceStartS * 10).toInt() / 10.0} s")
                     }
-                    is GuidedAttemptMachine.Phase.ForcedInhale ->
+                    is GuidedAttemptMachine.Phase.ForcedInhale -> {
+                        LiveLine(liveLine)
                         Text(if (mp.sinceStartS > 0.0) "Weiter einatmen, ganz voll!" else "Jetzt kräftig einatmen!")
+                    }
                     is GuidedAttemptMachine.Phase.Recovery -> {
                         LinearProgressIndicator(
                             progress = {
@@ -333,3 +299,21 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
 }
 
 private fun fmt2(v: Double) = ((v * 100).toLong() / 100.0).toString()
+
+/** Minimal live pressure line of the running blow and inhale (design §4). */
+@Composable
+private fun LiveLine(values: ArrayDeque<Float>) {
+    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+        if (values.size > 1) {
+            val min = values.min()
+            val max = (values.max() - min).coerceAtLeast(1f)
+            val path = Path()
+            values.forEachIndexed { i, v ->
+                val x = size.width * i / (values.size - 1)
+                val y = size.height * (1f - (v - min) / max)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, Color(0xFF1B5E86), style = Stroke(width = 4f))
+        }
+    }
+}

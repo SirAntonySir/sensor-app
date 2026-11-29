@@ -71,6 +71,7 @@ class AndroidAppSettings(context: Context) {
 
     private companion object {
         const val KEY_SPIRO_CAL_ID = "spiro_cal_id"
+
         // v7 flow-meter factor in L/(hPa*s); the legacy L/hPa key "spiro_cal_k" is ignored.
         const val KEY_SPIRO_CAL_K = "spiro_cal_k_flow"
 

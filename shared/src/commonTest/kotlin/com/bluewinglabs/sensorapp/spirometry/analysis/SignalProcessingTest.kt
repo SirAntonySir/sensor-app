@@ -39,7 +39,8 @@ class SignalProcessingTest {
         val samples = listOf(
             SpiroSample(0L, 1000.0),
             SpiroSample(20_000_000L, 1000.5),
-            SpiroSample(20_000_000L, 1000.6), // batched duplicate
+            // batched duplicate
+            SpiroSample(20_000_000L, 1000.6),
             SpiroSample(40_000_000L, 1001.0),
             SpiroSample(60_000_000L, 1001.5),
         )

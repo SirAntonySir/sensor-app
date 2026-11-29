@@ -405,7 +405,8 @@ class GuidedSessionConductorTest {
     }
 
     /** Box check that ends right as the hold is over (the release step has just begun). */
-    private fun boxCheckUntilRelease() = GuidedTraceBuilder().quiet(3.0).overpressure(2.5, 3.0).decay(1.0, 3.0, 0.2).build()
+    private fun boxCheckUntilRelease() =
+        GuidedTraceBuilder().quiet(3.0).overpressure(2.5, 3.0).decay(1.0, 3.0, 0.2).build()
 
     @Test
     fun releaseWaitsForTheAnnouncementAndSettledPressure() {

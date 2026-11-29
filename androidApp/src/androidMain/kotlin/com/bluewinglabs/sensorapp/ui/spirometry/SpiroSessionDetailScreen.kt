@@ -81,10 +81,10 @@ fun SpiroSessionDetailScreen(sessionId: String, onBack: () -> Unit) {
             val box = m.boxCheck
             Text(boxCheckLabel(box), style = MaterialTheme.typography.bodyMedium)
             if (box != null) {
-                val tau = box.tauS?.let { String.format(Locale.GERMAN, "%.1f", it) + " s" } ?: "–"
+                val tau = box.tauS?.let { String.format(Locale.GERMAN, "%.2f", it) + " s" } ?: "–"
                 val r2 = box.r2?.let { String.format(Locale.GERMAN, "%.2f", it) } ?: "–"
                 Text(
-                    "Leck-τ: $tau, R²: $r2",
+                    "Box-τ: $tau, R²: $r2",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

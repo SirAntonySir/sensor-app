@@ -1,11 +1,11 @@
 package com.bluewinglabs.sensorapp.spirometry.guided
 
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
 import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA_S
 import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurve
 import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurveBuilder
 import com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessing
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
-import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
 import com.bluewinglabs.sensorapp.spirometry.store.BoxCheckStatus
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 import com.bluewinglabs.sensorapp.spirometry.store.boxTauS

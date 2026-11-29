@@ -1,5 +1,6 @@
 package com.bluewinglabs.sensorapp.spirometry.store
 
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -92,8 +93,8 @@ class SpirometrySessionStoreTest {
 
     @Test
     fun correctionTauOnlyForOkStatus() {
-        assertNull(BoxCheckMeta(BoxCheckStatus.Leaky, 1000.0, 6.0, 0.99).correctionTauS())
-        assertEquals(6.0, BoxCheckMeta(BoxCheckStatus.Ok, 1000.0, 6.0, 0.99).correctionTauS())
-        assertNull(BoxCheckMeta(BoxCheckStatus.Ok, 1000.0).correctionTauS())
+        assertEquals(DEFAULT_BOX_TAU_S, BoxCheckMeta(BoxCheckStatus.Leaky, 1000.0, 6.0, 0.99).boxTauS())
+        assertEquals(0.25, BoxCheckMeta(BoxCheckStatus.Ok, 1000.0, 0.25, 0.99).boxTauS())
+        assertEquals(DEFAULT_BOX_TAU_S, BoxCheckMeta(BoxCheckStatus.Ok, 1000.0).boxTauS())
     }
 }

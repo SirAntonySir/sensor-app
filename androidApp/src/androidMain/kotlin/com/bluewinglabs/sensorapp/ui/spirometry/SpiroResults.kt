@@ -12,6 +12,7 @@ import com.bluewinglabs.sensorapp.spirometry.guided.GuidedAnalysis
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /** Flow-volume curves re-derived from the stored raw attempts; [bestIndex] is highlighted. */
 @Composable
@@ -47,10 +48,11 @@ fun AttemptCurves(
     )
 }
 
-/** Key metrics of one stored attempt plus its provenance (leak correction, litre calibration). */
+/** Key metrics of one stored attempt plus its provenance (vent time constant, litre calibration). */
 @Composable
 fun AttemptMetricsRow(curve: GuidedAnalysis.StoredCurve) {
-    val leak = if (curve.leakCorrected) "Leck-korrigiert" else "ohne Leck-Korrektur"
+    val tau = String.format(Locale.GERMAN, "%.2f", curve.boxTauS)
+    val leak = if (curve.boxTauMeasured) "Box-τ $tau s" else "Box-τ $tau s (Standard)"
     val cal = curve.calibrationId ?: "unkalibriert"
     val m = curve.curve.metrics
     Text(

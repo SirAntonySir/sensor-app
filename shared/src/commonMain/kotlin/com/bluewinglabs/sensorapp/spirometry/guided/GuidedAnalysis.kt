@@ -1,15 +1,17 @@
 package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA_S
 import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurve
 import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurveBuilder
 import com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessing
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
+import com.bluewinglabs.sensorapp.spirometry.store.BoxCheckStatus
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
-import com.bluewinglabs.sensorapp.spirometry.store.correctionTauS
+import com.bluewinglabs.sensorapp.spirometry.store.boxTauS
 
-/** Volume scale of a guided session; [id] names the calibration it came from (null id = uncalibrated). */
-data class CalibrationSetting(val id: String, val kLPerHpa: Double)
+/** Volume scale of a guided session in L/(hPa*s) (flow-meter model, v7); [id] names the calibration it came from. */
+data class CalibrationSetting(val id: String, val kLPerHpaS: Double)
 
 /** Re-derives guided-attempt analyses from stored raw data (re-runnable after version bumps). */
 object GuidedAnalysis {
@@ -37,19 +39,20 @@ object GuidedAnalysis {
 
     /**
      * A stored attempt's flow-volume curve, plus whether its volume scale is still uncalibrated
-     * and whether the session's box-check leak correction was applied.
+     * and the vent time constant it was derived with ([boxTauMeasured] = from the box check).
      */
     data class StoredCurve(
         val attemptIndex: Int,
         val curve: FlowVolumeCurve,
         val uncalibrated: Boolean,
         val calibrationId: String?,
-        val leakCorrected: Boolean,
+        val boxTauS: Double,
+        val boxTauMeasured: Boolean,
     )
 
     /**
      * [calibration] is the developer factor; it only applies to attempts without their own
-     * calibration id. Leak correction uses the session's stored box check (same as the live path).
+     * flow-meter calibration. Legacy L/hPa factors (analysis <= v6) are ignored.
      */
     fun storedCurve(
         store: SpirometrySessionStore,
@@ -61,15 +64,13 @@ object GuidedAnalysis {
         val samples = store.attemptSamples(sessionId, index)
         val window = exhaleWindowS(samples, meta.exhaleStartNs, meta.exhaleEndNs) ?: return null
         val baseline = meta.baselinePressureHpa ?: return null
-        val k = if (meta.calibrationId != null) {
-            meta.calibrationLPerHpa ?: DEFAULT_K_L_PER_HPA
-        } else {
-            calibration?.kLPerHpa ?: meta.calibrationLPerHpa ?: DEFAULT_K_L_PER_HPA
-        }
-        val leakTauS = store.session(sessionId)?.boxCheck?.correctionTauS()
+        val own = meta.calibrationLPerHpaS?.takeIf { meta.calibrationId != null }
+        val k = own ?: calibration?.kLPerHpaS ?: DEFAULT_K_L_PER_HPA_S
+        val boxCheck = store.session(sessionId)?.boxCheck
+        val tau = boxCheck?.boxTauS() ?: meta.boxTauS ?: DEFAULT_BOX_TAU_S
         val curve = runCatching {
             FlowVolumeCurveBuilder.build(
-                SignalProcessing.toSeries(samples, baseline, k, leakTauS = leakTauS),
+                SignalProcessing.toSeries(samples, baseline, k, boxTauS = tau),
                 window,
                 forcedInhaleWindowS(samples, meta.forcedInhaleStartNs, meta.forcedInhaleEndNs),
             )
@@ -77,9 +78,10 @@ object GuidedAnalysis {
         return StoredCurve(
             attemptIndex = index,
             curve = curve,
-            uncalibrated = meta.calibrationId == null && calibration == null,
-            calibrationId = meta.calibrationId ?: calibration?.id,
-            leakCorrected = leakTauS != null,
+            uncalibrated = own == null && calibration == null,
+            calibrationId = if (own != null) meta.calibrationId else calibration?.id,
+            boxTauS = tau,
+            boxTauMeasured = boxCheck?.tauS != null && boxCheck.status == BoxCheckStatus.Ok,
         )
     }
 }

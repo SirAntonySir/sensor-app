@@ -63,7 +63,7 @@ class AndroidAppSettings(context: Context) {
                 remove(KEY_SPIRO_CAL_K)
             } else {
                 putString(KEY_SPIRO_CAL_ID, value.id)
-                putString(KEY_SPIRO_CAL_K, value.kLPerHpa.toString())
+                putString(KEY_SPIRO_CAL_K, value.kLPerHpaS.toString())
             }
         }.apply()
         _spiroCalibration.value = value
@@ -71,7 +71,8 @@ class AndroidAppSettings(context: Context) {
 
     private companion object {
         const val KEY_SPIRO_CAL_ID = "spiro_cal_id"
-        const val KEY_SPIRO_CAL_K = "spiro_cal_k"
+        // v7 flow-meter factor in L/(hPa*s); the legacy L/hPa key "spiro_cal_k" is ignored.
+        const val KEY_SPIRO_CAL_K = "spiro_cal_k_flow"
 
         const val KEY_FORCE_MOCK = "force_mock_sensor"
         const val KEY_PROMPT_POLICY = "spiro_prompt_policy"

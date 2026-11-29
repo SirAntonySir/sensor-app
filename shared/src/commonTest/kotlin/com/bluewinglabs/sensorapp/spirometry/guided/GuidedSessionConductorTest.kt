@@ -85,7 +85,7 @@ class GuidedSessionConductorTest {
     // so the offline analysis sees human-plausible volumes.
     internal fun happyAttemptTrace(t0S: Double = 0.0): List<SpiroSample> = GuidedTraceBuilder(t0S = t0S)
         .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
-        .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpa = 0.4).quiet(6.0)
+        .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpaS = 0.4).quiet(6.0)
         .build()
 
     private fun endOfTrace(trace: List<SpiroSample>) = trace.last().timestampNs / 1e9
@@ -286,7 +286,7 @@ class GuidedSessionConductorTest {
         val box = assertNotNull(store(io).session(sid)?.boxCheck)
         assertEquals(BoxCheckStatus.Ok, box.status)
         assertTrue(io.files.containsKey("$sid/boxcheck.csv"))
-        assertNotNull(c.leakTauS)
+        assertNotNull(c.boxTauS)
         // Verdict and release instruction as one utterance; no standalone verdict Say.
         val release = PromptEvent.Say("${GuidedPromptsDe.BOX_CHECK_OK} ${GuidedPromptsDe.BOX_CHECK_RELEASE}")
         assertEquals(1, events.count { it == release })
@@ -307,7 +307,7 @@ class GuidedSessionConductorTest {
         val announced = "${GuidedPromptsDe.BOX_CHECK_FAILED} ${GuidedPromptsDe.BOX_CHECK_RELEASE}"
         assertTrue(PromptEvent.Say(announced) in events, "timeout must be announced")
         assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
-        assertNull(c.leakTauS)
+        assertNull(c.boxTauS)
     }
 
     @Test

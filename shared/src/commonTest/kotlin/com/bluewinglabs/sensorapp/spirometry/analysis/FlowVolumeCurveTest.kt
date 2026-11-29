@@ -32,7 +32,7 @@ class FlowVolumeCurveTest {
             mutate(te, shaped)
         },
         baselineHpa = 1000.0,
-        kLPerHpa = 0.01,
+        kLPerHpaS = 0.01,
     )
 
     private val window = (blowStartS - 0.5)..(blowStartS + 7.5)

@@ -1,6 +1,6 @@
 package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA_S
 import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurveBuilder
 import com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessing
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
@@ -21,7 +21,7 @@ class GuidedAnalysisTest {
         val c = conductorTest.conductor(io)
         // Leaky box -> no leak correction, so live and stored analysis share the v5 path.
         val t0 = conductorTest.startSession(c, tauS = 1.5)
-        assertNull(c.leakTauS)
+        assertNull(c.boxTauS)
         conductorTest.feed(c, conductorTest.happyAttemptTrace(t0))
         val live = assertNotNull(assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase).metrics)
 
@@ -40,8 +40,8 @@ class GuidedAnalysisTest {
         // Real-box scale: 4 L blow at k = 0.4, then breathe the box back in.
         val trace = GuidedTraceBuilder(t0S = t0)
             .quiet(0.5).overpressure(2.5, 4.0).quiet(3.0)
-            .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpa = 0.4)
-            .forcedInhale(fromL = 4.0, toL = 0.0, kLPerHpa = 0.4).quiet(6.0)
+            .tidal(3, 0.8).quiet(0.3).inhale(1.5).forcedExhale(kLPerHpaS = 0.4)
+            .forcedInhale(fromL = 4.0, toL = 0.0, kLPerHpaS = 0.4).quiet(6.0)
             .build()
         conductorTest.feed(c, trace)
         assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase)
@@ -71,17 +71,17 @@ class GuidedAnalysisTest {
         store.appendAttempt(
             sid,
             store.attemptSamples(sid, 0),
-            meta.copy(calibrationId = id, calibrationLPerHpa = k),
+            meta.copy(calibrationId = id, calibrationLPerHpaS = k),
         )
     }
 
     @Test
     fun correctedStoredMatchesLiveMetrics() {
         val (io, sid, c) = recorded(tauS = 8.0)
-        assertNotNull(c.leakTauS, "tight box must yield a correction")
+        assertNotNull(c.boxTauS, "tight box must yield a correction")
         val live = assertNotNull(assertIs<GuidedSessionConductor.SessionPhase.Feedback>(c.phase).metrics)
         val stored = assertNotNull(GuidedAnalysis.storedCurve(SpirometrySessionStore(io), sid, 0))
-        assertTrue(stored.leakCorrected)
+        assertTrue(stored.boxTauMeasured)
         assertEquals(live.fvcL, stored.curve.metrics.fvcL, 1e-9)
         assertEquals(live.pefLs, stored.curve.metrics.pefLs, 1e-9)
     }
@@ -95,14 +95,14 @@ class GuidedAnalysisTest {
         val samples = store.attemptSamples(sid, 0)
         val expected = assertNotNull(
             FlowVolumeCurveBuilder.build(
-                SignalProcessing.toSeries(samples, assertNotNull(meta.baselinePressureHpa), DEFAULT_K_L_PER_HPA),
+                SignalProcessing.toSeries(samples, assertNotNull(meta.baselinePressureHpa), DEFAULT_K_L_PER_HPA_S),
                 assertNotNull(GuidedAnalysis.exhaleWindowS(samples, meta.exhaleStartNs, meta.exhaleEndNs)),
                 GuidedAnalysis.forcedInhaleWindowS(samples, meta.forcedInhaleStartNs, meta.forcedInhaleEndNs),
             ),
         )
         val stored = assertNotNull(GuidedAnalysis.storedCurve(store, sid, 0))
         assertTrue(stored.uncalibrated)
-        assertFalse(stored.leakCorrected)
+        assertFalse(stored.boxTauMeasured)
         assertNull(stored.calibrationId)
         assertEquals(expected.metrics.fvcL, stored.curve.metrics.fvcL, 1e-12)
         assertEquals(expected.metrics.pefLs, stored.curve.metrics.pefLs, 1e-12)
@@ -137,11 +137,11 @@ class GuidedAnalysisTest {
         val (io, sid, _) = recorded(tauS = 8.0)
         val store = SpirometrySessionStore(io)
         val corrected = assertNotNull(GuidedAnalysis.storedCurve(store, sid, 0))
-        assertTrue(corrected.leakCorrected)
+        assertTrue(corrected.boxTauMeasured)
         val session = assertNotNull(store.session(sid))
         store.updateSession(session.copy(boxCheck = null))
         val plain = assertNotNull(GuidedAnalysis.storedCurve(store, sid, 0))
-        assertFalse(plain.leakCorrected)
+        assertFalse(plain.boxTauMeasured)
         assertTrue(corrected.curve.metrics.fvcL > plain.curve.metrics.fvcL)
     }
 
@@ -149,7 +149,7 @@ class GuidedAnalysisTest {
     fun leakyBoxCheckDoesNotCorrect() {
         val (io, sid, _) = recorded(tauS = 1.5)
         val stored = assertNotNull(GuidedAnalysis.storedCurve(SpirometrySessionStore(io), sid, 0))
-        assertFalse(stored.leakCorrected)
+        assertFalse(stored.boxTauMeasured)
     }
 
     @Test

@@ -1,7 +1,8 @@
 package com.bluewinglabs.sensorapp.spirometry.guided
 
 import com.bluewinglabs.sensorapp.spirometry.analysis.AttemptQuality
-import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA_S
 import com.bluewinglabs.sensorapp.spirometry.analysis.ManoeuvreAnalyzer
 import com.bluewinglabs.sensorapp.spirometry.analysis.QualityChecker
 import com.bluewinglabs.sensorapp.spirometry.analysis.SPIRO_ANALYSIS_VERSION
@@ -13,7 +14,7 @@ import com.bluewinglabs.sensorapp.spirometry.analysis.feedbackDe
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import com.bluewinglabs.sensorapp.spirometry.store.AttemptMeta
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
-import com.bluewinglabs.sensorapp.spirometry.store.correctionTauS
+import com.bluewinglabs.sensorapp.spirometry.store.boxTauS
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -64,11 +65,11 @@ class GuidedSessionConductor(
     var sessionId: String? = null
         private set
 
-    /** Leak time constant from this session's box check; null = analyse uncorrected. */
-    var leakTauS: Double? = null
+    /** Vent time constant from this session's box check, else the default. */
+    var boxTauS: Double = DEFAULT_BOX_TAU_S
         private set
 
-    private val kLPerHpa = calibration?.kLPerHpa ?: DEFAULT_K_L_PER_HPA
+    private val kLPerHpaS = calibration?.kLPerHpaS ?: DEFAULT_K_L_PER_HPA_S
     private var boxCheck: BoxCheckMachine? = null
 
     // Events raised outside a sample step (phase changes, finishAttempt, taps) are
@@ -139,7 +140,7 @@ class GuidedSessionConductor(
             return events
         }
         sessionId?.let { store.saveBoxCheck(it, result.samples, result.meta) }
-        leakTauS = result.meta.correctionTauS()
+        boxTauS = result.meta.boxTauS()
         boxCheck = null
         // The verdict and the release instruction go out as ONE utterance: separate
         // interrupting Says would flush each other in the player.
@@ -203,13 +204,14 @@ class GuidedSessionConductor(
                 appVersion = appVersion,
                 analysisVersion = SPIRO_ANALYSIS_VERSION,
                 calibrationId = calibration?.id,
-                calibrationLPerHpa = kLPerHpa,
+                calibrationLPerHpaS = kLPerHpaS,
                 baselinePressureHpa = r.zeroBaselineHpa,
                 guided = true,
                 exhaleStartNs = r.exhaleStartNs,
                 exhaleEndNs = r.exhaleEndNs,
                 forcedInhaleStartNs = r.forcedInhaleStartNs,
                 forcedInhaleEndNs = r.forcedInhaleEndNs,
+                boxTauS = boxTauS,
             ),
         )
         // No detected exhale window (P5 timeout, external abort) -> the manoeuvre never
@@ -223,8 +225,8 @@ class GuidedSessionConductor(
                 val series = SignalProcessing.toSeries(
                     r.samples,
                     r.zeroBaselineHpa,
-                    kLPerHpa = kLPerHpa,
-                    leakTauS = leakTauS,
+                    kLPerHpaS = kLPerHpaS,
+                    boxTauS = boxTauS,
                 )
                 ManoeuvreAnalyzer.analyze(series, window)?.let { m ->
                     m to QualityChecker.check(series, m, sessionBestPef(), skipLeakCheck = true)

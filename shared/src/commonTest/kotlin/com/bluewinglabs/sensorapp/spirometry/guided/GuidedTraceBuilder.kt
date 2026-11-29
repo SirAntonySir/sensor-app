@@ -42,11 +42,11 @@ class GuidedTraceBuilder(
     /**
      * Forced exhale using the Phase 1 synthetic blow. Default k = 0.01 L/hPa
      * (4 L peak at +400 hPa, the original rigid-box assumption); pass the
-     * current DEFAULT_K_L_PER_HPA for realistic ~10 hPa peaks.
+     * current DEFAULT_K_L_PER_HPA_S for realistic ~10 hPa peaks.
      */
-    fun forcedExhale(fvcL: Double = 4.0, pefLs: Double = 8.0, durationS: Double = 8.0, kLPerHpa: Double = 0.01) =
+    fun forcedExhale(fvcL: Double = 4.0, pefLs: Double = 8.0, durationS: Double = 8.0, kLPerHpaS: Double = 0.01) =
         segment(durationS) { te ->
-            baselineHpa + SyntheticManoeuvre.volumeAt(te, fvcL, pefLs, 0.08) / kLPerHpa
+            baselineHpa + SyntheticManoeuvre.volumeAt(te, fvcL, pefLs, 0.08) / kLPerHpaS
         }
 
     /**
@@ -58,9 +58,9 @@ class GuidedTraceBuilder(
         toL: Double = 0.0,
         tauS: Double = 0.4,
         durationS: Double = 3.0,
-        kLPerHpa: Double = 0.01,
+        kLPerHpaS: Double = 0.01,
     ) = segment(durationS) { te ->
-        baselineHpa + (toL + (fromL - toL) * kotlin.math.exp(-te / tauS)) / kLPerHpa
+        baselineHpa + (toL + (fromL - toL) * kotlin.math.exp(-te / tauS)) / kLPerHpaS
     }
 
     /** Exponential leak decay of an overpressure of [startHpa] above baseline with time constant [tauS]. */

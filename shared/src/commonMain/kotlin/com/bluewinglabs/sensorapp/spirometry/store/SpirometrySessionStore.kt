@@ -1,7 +1,6 @@
 package com.bluewinglabs.sensorapp.spirometry.store
 
-import com.bluewinglabs.sensorapp.spirometry.analysis.LeakFit
-import com.bluewinglabs.sensorapp.spirometry.analysis.LeakModel
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -17,7 +16,10 @@ data class AttemptMeta(
     val appVersion: String,
     val analysisVersion: Int,
     val calibrationId: String? = null,
+    // legacy volume-model factor (analysis <= v6); ignored since v7
     val calibrationLPerHpa: Double? = null,
+    // flow-meter factor (v7), L/(hPa*s); null = uncalibrated
+    val calibrationLPerHpaS: Double? = null,
     // doubles as ambient pressure (spec §2 Umgebung)
     val baselinePressureHpa: Double? = null,
     // not measurable on-device yet; spec §10 open point
@@ -30,6 +32,8 @@ data class AttemptMeta(
     // live-detected forced inspiration after the blow
     val forcedInhaleStartNs: Long? = null,
     val forcedInhaleEndNs: Long? = null,
+    // vent time constant the live detection used
+    val boxTauS: Double? = null,
 )
 
 @Serializable
@@ -43,11 +47,8 @@ data class BoxCheckMeta(
     val r2: Double? = null,
 )
 
-/** Leak time constant to correct with, or null when the box check does not justify a correction. */
-fun BoxCheckMeta.correctionTauS(): Double? {
-    if (status != BoxCheckStatus.Ok || tauS == null || r2 == null) return null
-    return tauS.takeIf { LeakModel.usable(LeakFit(tauS, r2)) }
-}
+/** Vent time constant for the flow model: the box check's fit when it passed, else the default. */
+fun BoxCheckMeta.boxTauS(): Double = tauS?.takeIf { status == BoxCheckStatus.Ok } ?: DEFAULT_BOX_TAU_S
 
 @Serializable
 data class SessionMeta(

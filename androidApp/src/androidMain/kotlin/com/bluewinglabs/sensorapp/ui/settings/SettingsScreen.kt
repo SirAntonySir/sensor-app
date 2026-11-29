@@ -231,10 +231,10 @@ fun SettingsScreen(
 private fun LitreFactorSetting(settings: AndroidAppSettings) {
     val current by settings.spiroCalibration.collectAsState()
     var idText by remember(current) { mutableStateOf(current?.id ?: "") }
-    var kText by remember(current) { mutableStateOf(current?.kLPerHpa?.toString() ?: "") }
+    var kText by remember(current) { mutableStateOf(current?.kLPerHpaS?.toString() ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Liter-Faktor (L/hPa)")
+        Text("Liter-Faktor (L/(hPa·s))")
         Text(
             "Gilt für Versuche ohne eigene Kalibrierung",
             style = MaterialTheme.typography.bodySmall,
@@ -256,7 +256,7 @@ private fun LitreFactorSetting(settings: AndroidAppSettings) {
                 kText = it
                 error = null
             },
-            label = { Text("Faktor (L/hPa)") },
+            label = { Text("Faktor (L/(hPa·s))") },
             singleLine = true,
             isError = error != null,
             supportingText = error?.let { { Text(it) } },

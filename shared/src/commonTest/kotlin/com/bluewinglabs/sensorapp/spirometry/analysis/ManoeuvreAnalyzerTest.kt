@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class ManoeuvreAnalyzerTest {
     private fun series(samples: List<com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample>) =
-        SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
+        SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpaS = 0.01)
 
     @Test
     fun recoversMetricsOfIdealBlow() {
@@ -44,7 +44,7 @@ class ManoeuvreAnalyzerTest {
         // model-flow criterion ends far too early on leaky-box decay
         // (field 2026-09-29: FET 2.3 s inside an 8.9 s window).
         val samples = SyntheticManoeuvre.pressureTrace(totalS = 12.0)
-        val series = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
+        val series = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpaS = 0.01)
         val m = assertNotNull(ManoeuvreAnalyzer.analyze(series, exhaleWindowS = 0.5..8.0))
         // endIdx = window end -> FET spans to 8.0 s minus timeZero (~1.0 s).
         assertEquals(7.0, m.fetS, 0.15)
@@ -63,7 +63,7 @@ class ManoeuvreAnalyzerTest {
             totalS = 20.0,
             mutate = { te, v -> if (te > 13.0) v + (te - 13.0) * 0.15 else v },
         )
-        val series = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
+        val series = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpaS = 0.01)
         val unbounded = assertNotNull(ManoeuvreAnalyzer.analyze(series))
         val bounded = assertNotNull(ManoeuvreAnalyzer.analyze(series, exhaleWindowS = 0.5..9.0))
         assertTrue(unbounded.fetS > 12.0, "drift at te>13.0 should inflate unbounded FET past 12, got ${unbounded.fetS}")

@@ -40,6 +40,7 @@ class GuidedSessionConductorTest {
         io: FakeSpiroFileIo = FakeSpiroFileIo(),
         onRefPeak: (Double) -> Unit = {},
         calibration: CalibrationSetting? = null,
+        referencePeakHpa: Double = 10.0,
     ) = GuidedSessionConductor(
         store = SpirometrySessionStore(io),
         policy = PromptPolicy.ContinuousCoaching,
@@ -47,7 +48,7 @@ class GuidedSessionConductorTest {
         sensorSource = "mock",
         deviceModel = "test",
         appVersion = "dev",
-        referencePeakHpa = 10.0,
+        referencePeakHpa = referencePeakHpa,
         onReferencePeak = onRefPeak,
         calibration = calibration,
     )
@@ -309,6 +310,17 @@ class GuidedSessionConductorTest {
         val p = assertIs<GuidedSessionConductor.SessionPhase.InAttempt>(c.phase)
         assertEquals(0, p.attemptIndex)
         assertTrue(p.phase is GuidedAttemptMachine.Phase.Prepare || p.phase is GuidedAttemptMachine.Phase.Armed)
+    }
+
+    @Test
+    fun gentleBoxCheckBlowWorksAfterStrongSessions() {
+        // A stored forced-blow reference (15 hPa) must not raise the box-check bar: the box
+        // check is a gentle blow (field 2026-11-29: ~2.5 hPa).
+        val io = FakeSpiroFileIo()
+        val c = conductor(io, referencePeakHpa = 15.0)
+        c.confirmPreparation()
+        feed(c, GuidedTraceBuilder().quiet(3.0).overpressure(2.5, 2.5).decay(3.0, 2.5, 0.2).build())
+        assertEquals(BoxCheckStatus.Ok, store(io).session(assertNotNull(c.sessionId))?.boxCheck?.status)
     }
 
     @Test

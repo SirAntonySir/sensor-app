@@ -16,7 +16,7 @@ data class BoxCheckResult(val samples: List<SpiroSample>, val meta: BoxCheckMeta
  * through its vent; the release decay gives the vent time constant (flow-meter box, v7).
  * Driven purely by sample timestamps.
  */
-class BoxCheckMachine(referencePeakHpa: Double?) {
+class BoxCheckMachine {
     sealed interface Phase {
         data class Zeroing(val progress: Double) : Phase
         data class Blow(val progress: Double) : Phase
@@ -24,7 +24,8 @@ class BoxCheckMachine(referencePeakHpa: Double?) {
         data object Done : Phase
     }
 
-    private val refPeak = referencePeakHpa ?: GuidedTuning.BOX_CHECK_REF_FALLBACK_HPA
+    // Fixed scale, never the stored forced-blow reference: the box check is a gentle blow.
+    private val refPeak = GuidedTuning.BOX_CHECK_REF_HPA
 
     // Fed from the first sample so its slow baseline is ambient when the blow starts.
     private val startGesture = StartGestureDetector(GuidedTuning.GESTURE_FRACTION * refPeak)

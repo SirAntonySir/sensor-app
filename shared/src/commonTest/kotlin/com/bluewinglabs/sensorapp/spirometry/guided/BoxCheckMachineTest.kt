@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 class BoxCheckMachineTest {
     private fun run(trace: List<SpiroSample>): Pair<BoxCheckMachine, List<PromptEvent>> {
-        val m = BoxCheckMachine(referencePeakHpa = null)
+        val m = BoxCheckMachine()
         val events = mutableListOf<PromptEvent>()
         trace.forEach { events += m.onSample(it) }
         return m to events
@@ -90,7 +90,7 @@ class BoxCheckMachineTest {
 
     @Test
     fun samplesAreKept() {
-        val m = BoxCheckMachine(referencePeakHpa = null)
+        val m = BoxCheckMachine()
         var fed = 0
         for (sample in GuidedTraceBuilder().boxCheck().build()) {
             if (m.phase == BoxCheckMachine.Phase.Done) break

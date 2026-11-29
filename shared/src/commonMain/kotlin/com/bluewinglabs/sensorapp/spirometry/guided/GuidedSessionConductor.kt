@@ -98,7 +98,7 @@ class GuidedSessionConductor(
     fun confirmPreparation() {
         if (phase !is SessionPhase.Preparation) return
         sessionId = store.startSession(nowEpochMs()).id
-        val bc = BoxCheckMachine(referencePeakHpa)
+        val bc = BoxCheckMachine()
         boxCheck = bc
         phase = SessionPhase.BoxCheck(bc.phase, bc.instructionDe)
         pending += PromptEvent.Say(GuidedPromptsDe.ZEROING)

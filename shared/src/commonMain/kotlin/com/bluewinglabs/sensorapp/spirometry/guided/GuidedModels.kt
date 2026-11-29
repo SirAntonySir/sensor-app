@@ -82,9 +82,9 @@ object GuidedTuning {
     const val VENT_RELEASED_FRACTION = 0.15
     const val VENT_RELEASED_S = 0.5
 
-    // The box check is a gentle blow (field: ~2.5 hPa), so its start gesture keeps the old
-    // 5 hPa reference even after REF_PEAK_FALLBACK_HPA rose to the forced-blow scale.
-    const val BOX_CHECK_REF_FALLBACK_HPA = 5.0
+    // The box check is a gentle blow (field: ~2.5 hPa), so its bar and zeroing use this fixed
+    // reference rather than the session's forced-blow reference peak (~15 hPa).
+    const val BOX_CHECK_REF_HPA = 5.0
     const val BOX_CHECK_HOLD_MAX_S = 10.0 // cap on the hold, measured from hold start
     const val BOX_CHECK_BLOW_TIMEOUT_S = 15.0 // no start gesture by then -> box check skipped
     const val BOX_CHECK_ZERO_TIMEOUT_S = 10.0 // zeroing never settled (breathing/noise) -> box check skipped

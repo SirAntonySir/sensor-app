@@ -1,7 +1,9 @@
 package com.bluewinglabs.sensorapp.spirometry.guided
 
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroCaptureBuffer
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
+import kotlin.math.abs
 
 data class AttemptResult(
     val samples: List<SpiroSample>,
@@ -9,26 +11,33 @@ data class AttemptResult(
     val exhaleStartNs: Long?,
     val exhaleEndNs: Long?,
     val peakOverpressureHpa: Double,
-    // Forced inspiration RV -> TLC right after the blow (closes the flow-volume
-    // loop); null when the user did not inhale within the wait timeout.
+    // Forced inspiration through the mouthpiece right after the blow (closes the
+    // flow-volume loop); null when the person did not inhale within the wait.
     val forcedInhaleStartNs: Long? = null,
     val forcedInhaleEndNs: Long? = null,
 )
 
 /**
- * One guided manoeuvre, spec §3 P1–P6, driven purely by samples. All timing
- * derives from SpiroSample.timestampNs. onSample returns the prompt events
- * the platform should render for this step.
+ * One open-circuit guided manoeuvre on the vented box (design 2026-11-29), driven purely by
+ * samples plus the platform's speech-finished signal:
+ *
+ * Prepare (mouth off the mouthpiece, box zeroed, announcement) -> Armed (start tone; the
+ * person inhales off the mouthpiece as long as needed, then seals and blows) -> ForcedExhale
+ * (until the person inhales or the flow stops) -> ForcedInhale (until the flow stops or the
+ * mouth comes off) -> Recovery.
+ *
+ * Phase changes read the vent flow `q = p + tau * dp/dt` ([VentFlow]); onSample returns the
+ * prompt events the platform should render for this step.
  */
 class GuidedAttemptMachine(
     private val policy: PromptPolicy,
     referencePeakHpa: Double? = null,
+    boxTauS: Double = DEFAULT_BOX_TAU_S,
+    private val attemptTag: String = "a",
 ) {
     sealed interface Phase {
-        data class Ready(val progress: Double) : Phase
-        data class Zeroing(val progress: Double) : Phase
-        data class Tidal(val cycles: Int) : Phase
-        data class MaxInhale(val progress: Double) : Phase
+        data class Prepare(val zeroProgress: Double) : Phase
+        data class Armed(val waitedS: Double) : Phase
         data class ForcedExhale(val sinceStartS: Double) : Phase
         data class ForcedInhale(val sinceStartS: Double) : Phase
         data class Recovery(val remainingS: Double) : Phase
@@ -38,21 +47,9 @@ class GuidedAttemptMachine(
 
     private val refPeak = referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA
     private val capture = SpiroCaptureBuffer()
-    private val startGesture = StartGestureDetector(GuidedTuning.GESTURE_FRACTION * refPeak)
+    private val flow = VentFlow(boxTauS)
 
-    // Early-blow tracker: a sustained strong blow during the calm phases is an
-    // eager manoeuvre, not an abort wish (field 2026-09-29 — the former abort
-    // gesture silently ate real attempts). Abort now lives in the pauses and
-    // the hardware back button only.
-    private var blowOnsetNs = -1L
-    private var blowPeakHpa = 0.0
-    private var readyAnnounced = false
-
-    // Timeouts repeat the step (with a retry announcement) before giving up
-    // (field request 2026-09-29: idiotensicher, no silent aborts).
-    private var stepRetries = 0
-
-    var phase: Phase = Phase.Ready(0.0)
+    var phase: Phase = Phase.Prepare(0.0)
         private set
     var result: AttemptResult? = null
         private set
@@ -62,54 +59,54 @@ class GuidedAttemptMachine(
 
     val instructionDe: String
         get() = when (phase) {
-            is Phase.Ready -> GuidedPromptsDe.READY
-            is Phase.Zeroing -> GuidedPromptsDe.ZEROING
-            is Phase.Tidal -> GuidedPromptsDe.TIDAL
-            is Phase.MaxInhale -> GuidedPromptsDe.MAX_INHALE
+            is Phase.Prepare -> GuidedPromptsDe.PREPARE
+            is Phase.Armed -> GuidedPromptsDe.ARMED
             is Phase.ForcedExhale -> GuidedPromptsDe.EXHALE
             is Phase.ForcedInhale -> GuidedPromptsDe.FORCED_INHALE
             is Phase.Recovery -> GuidedPromptsDe.RECOVERY
             Phase.Done, Phase.Aborted -> ""
         }
 
-    // Zeroing
+    // Speech gating: the announcement the flow waits for, and when it was emitted.
+    private val spoken = mutableSetOf<String>()
+    private var awaitedSpeechId: String? = null
+    private var awaitedSpeechText = ""
+    private var awaitedSpeechSinceNs = -1L
+    private var stepRetries = 0
+
+    // Prepare / zeroing
+    private var prepareStartNs = -1L
     private var zeroStartNs = -1L
     private val zeroWindow = mutableListOf<Double>()
+    private var prepareSum = 0.0
+    private var prepareCount = 0
     private var zeroBaseline = 0.0
-    private var lastCountdownSecond = 0
+    private var zeroFrozen = false
 
-    // Tidal
-    private var tidalEnteredNs = -1L
-    private var cycles = 0
-    private var tidalSide = 0
-
-    // MaxInhale / ForcedExhale / Recovery state — used from Task 5 on
-    private var inhaleEnteredNs = -1L
-    private var inhaleMin = Double.MAX_VALUE
-    private var inhaleMinNs = -1L
-    private var exhaleEnteredNs = -1L
+    // Armed / exhale / inhale
+    private var armedNs = -1L
+    private var runStartNs = -1L
     private var exhaleStartNs: Long? = null
     private var exhaleEndNs: Long? = null
-    private var lastEncourageNs = -1L
     private var peakOverpressure = 0.0
-    private val plateauWindow = ArrayDeque<SpiroSample>()
-    private var recoveryEnteredNs = -1L
-
-    // ForcedInhale
+    private var peakFlow = 0.0
+    private var lastEncourageNs = -1L
+    private var quietSinceNs = -1L
     private var forcedInhaleEnteredNs = -1L
-    private var forcedInhaleRefHpa = 0.0
-    private var forcedInhaleMin = Double.MAX_VALUE
-    private var forcedInhaleMinNs = -1L
     private var forcedInhaleStartNs: Long? = null
     private var forcedInhaleEndNs: Long? = null
+    private var sawSuction = false
+    private var nearZeroSinceNs = -1L
+    private var recoveryEnteredNs = -1L
+
+    /** The platform finished speaking (or dropped) the announcement with this id. */
+    fun onSpeechFinished(id: String) {
+        spoken += id
+    }
 
     fun snapshotResult(): AttemptResult = AttemptResult(
         samples = capture.snapshot(),
-        zeroBaselineHpa = if (zeroBaseline != 0.0) {
-            zeroBaseline
-        } else {
-            capture.snapshot().firstOrNull()?.pressureHpa ?: 0.0
-        },
+        zeroBaselineHpa = if (zeroFrozen) zeroBaseline else capture.snapshot().firstOrNull()?.pressureHpa ?: 0.0,
         exhaleStartNs = exhaleStartNs,
         exhaleEndNs = exhaleEndNs,
         peakOverpressureHpa = peakOverpressure,
@@ -120,217 +117,180 @@ class GuidedAttemptMachine(
     fun onSample(s: SpiroSample): List<PromptEvent> {
         capture.add(s)
         val events = mutableListOf<PromptEvent>()
-        when (val p = phase) {
-            is Phase.Ready -> stepReady(s, events)
-            is Phase.Zeroing -> stepZeroing(s, events)
-            is Phase.Tidal -> stepTidal(s, events)
-            is Phase.MaxInhale -> stepMaxInhale(s, events)
-            is Phase.ForcedExhale -> stepForcedExhale(s, events)
-            is Phase.ForcedInhale -> stepForcedInhale(s, events)
-            is Phase.Recovery -> stepRecovery(s, events)
+        // The flow estimate needs an unbroken history, so it runs from the zero point on.
+        val q = if (zeroFrozen) flow.next(s.timestampNs, s.pressureHpa - zeroBaseline) else 0.0
+        when (phase) {
+            is Phase.Prepare -> stepPrepare(s, events)
+            is Phase.Armed -> stepArmed(s, q, events)
+            is Phase.ForcedExhale -> stepForcedExhale(s, q, events)
+            is Phase.ForcedInhale -> stepForcedInhale(s, q, events)
+            is Phase.Recovery -> stepRecovery(s)
             Phase.Done, Phase.Aborted -> Unit
         }
         return events
     }
 
-    private fun stepReady(s: SpiroSample, events: MutableList<PromptEvent>) {
-        if (!readyAnnounced) {
-            readyAnnounced = true
-            events += PromptEvent.Say(GuidedPromptsDe.READY)
-        }
-        if (startGesture.onSample(s.timestampNs, s.pressureHpa)) {
-            phase = Phase.Zeroing(0.0)
+    private fun say(text: String, idSuffix: String, s: SpiroSample, events: MutableList<PromptEvent>) {
+        val id = "$attemptTag-$idSuffix"
+        awaitedSpeechId = id
+        awaitedSpeechText = text
+        awaitedSpeechSinceNs = s.timestampNs
+        events += PromptEvent.Say(text, id = id)
+    }
+
+    private fun speechDone(s: SpiroSample): Boolean {
+        val id = awaitedSpeechId ?: return true
+        return id in spoken ||
+            (s.timestampNs - awaitedSpeechSinceNs) / 1e9 >= GuidedTuning.speechFallbackS(awaitedSpeechText)
+    }
+
+    private fun stepPrepare(s: SpiroSample, events: MutableList<PromptEvent>) {
+        if (prepareStartNs < 0) {
+            prepareStartNs = s.timestampNs
             zeroStartNs = s.timestampNs
-            zeroWindow.clear()
-            lastCountdownSecond = 0
-            events += PromptEvent.Tone(ToneKind.Confirm)
-            events += PromptEvent.Haptic(HapticKind.Confirm)
+            say(GuidedPromptsDe.PREPARE, "prepare", s, events)
+        }
+        if (!zeroFrozen) updateZero(s)
+        if (zeroFrozen && speechDone(s)) {
+            armedNs = s.timestampNs
+            runStartNs = -1L
+            phase = Phase.Armed(0.0)
+            events += PromptEvent.Tone(ToneKind.Start)
         } else {
-            phase = Phase.Ready(startGesture.progress)
+            val progress = if (zeroFrozen) 1.0 else (s.timestampNs - zeroStartNs) / 1e9 / GuidedTuning.ZEROING_S
+            phase = Phase.Prepare(progress.coerceIn(0.0, 1.0))
         }
     }
 
-    private fun stepZeroing(s: SpiroSample, events: MutableList<PromptEvent>) {
-        val quietTolerance = GuidedTuning.ZERO_TOLERANCE_FRACTION * refPeak
-        if (zeroWindow.isNotEmpty() &&
-            kotlin.math.abs(s.pressureHpa - zeroWindow.average()) > quietTolerance
-        ) {
+    /** Zero = average of a quiet ZEROING_S stretch; a box that never settles falls back to the average so far. */
+    private fun updateZero(s: SpiroSample) {
+        prepareSum += s.pressureHpa
+        prepareCount++
+        val tol = GuidedTuning.ZERO_TOLERANCE_FRACTION * refPeak
+        if (zeroWindow.isNotEmpty() && abs(s.pressureHpa - zeroWindow.average()) > tol) {
             zeroWindow.clear()
             zeroStartNs = s.timestampNs
-            lastCountdownSecond = 0
         }
         zeroWindow += s.pressureHpa
-        val elapsedS = (s.timestampNs - zeroStartNs) / 1e9
-        val second = elapsedS.toInt()
-        if (second > lastCountdownSecond) {
-            lastCountdownSecond = second
-            events += PromptEvent.Tone(ToneKind.Countdown)
-        }
-        if (elapsedS >= GuidedTuning.ZEROING_S) {
-            zeroBaseline = zeroWindow.average()
-            cycles = 0
-            tidalSide = 0
-            tidalEnteredNs = s.timestampNs
-            phase = Phase.Tidal(0)
-            events += PromptEvent.Tone(ToneKind.Start)
-            events += PromptEvent.Say(GuidedPromptsDe.TIDAL)
-        } else {
-            phase = Phase.Zeroing(elapsedS / GuidedTuning.ZEROING_S)
+        when {
+            (s.timestampNs - zeroStartNs) / 1e9 >= GuidedTuning.ZEROING_S -> freezeZero(zeroWindow.average())
+            (s.timestampNs - prepareStartNs) / 1e9 >= GuidedTuning.PREPARE_ZERO_TIMEOUT_S ->
+                freezeZero(prepareSum / prepareCount)
         }
     }
 
-    private fun stepTidal(s: SpiroSample, events: MutableList<PromptEvent>) {
-        if (earlyBlow(s, events)) return
-        val d = s.pressureHpa - zeroBaseline
-        val thr = GuidedTuning.TIDAL_FRACTION * refPeak
-        if (d > thr) tidalSide = 1
-        if (d < -thr && tidalSide == 1) {
-            cycles++
-            tidalSide = -1
-        }
-        // Exit only after the announcement had time to finish (instruction grace).
-        val graceOver = (s.timestampNs - tidalEnteredNs) / 1e9 >= GuidedTuning.INSTRUCTION_GRACE_S
-        if (cycles >= GuidedTuning.TIDAL_CYCLES && graceOver) {
-            inhaleEnteredNs = s.timestampNs
-            inhaleMin = Double.MAX_VALUE
-            inhaleMinNs = -1L
-            phase = Phase.MaxInhale(0.0)
-            events += PromptEvent.Say(GuidedPromptsDe.MAX_INHALE)
-        } else {
-            phase = Phase.Tidal(cycles)
-        }
+    private fun freezeZero(value: Double) {
+        zeroBaseline = value
+        zeroFrozen = true
     }
 
-    private fun stepMaxInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
-        if (earlyBlow(s, events)) return
-        if ((s.timestampNs - inhaleEnteredNs) / 1e9 > GuidedTuning.INHALE_WAIT_TIMEOUT_S) {
-            retryInhaleOrAbort(s, events)
+    /** True once [condition] has held for [holdS]; [runStartNs] then marks where it began. */
+    private fun sustained(condition: Boolean, s: SpiroSample, holdS: Double): Boolean {
+        if (!condition) {
+            runStartNs = -1L
+            return false
+        }
+        if (runStartNs < 0) runStartNs = s.timestampNs
+        return (s.timestampNs - runStartNs) / 1e9 >= holdS
+    }
+
+    private fun stepArmed(s: SpiroSample, q: Double, events: MutableList<PromptEvent>) {
+        if (sustained(q > GuidedTuning.FLOW_START_FRACTION * refPeak, s, GuidedTuning.FLOW_CONFIRM_S)) {
+            exhaleStartNs = runStartNs
+            runStartNs = -1L
+            lastEncourageNs = s.timestampNs
+            quietSinceNs = -1L
+            phase = Phase.ForcedExhale((s.timestampNs - exhaleStartNs!!) / 1e9)
+            stepForcedExhale(s, q, events)
             return
         }
-        if (s.pressureHpa < inhaleMin - GuidedTuning.INHALE_TOL_FRACTION * refPeak) {
-            inhaleMin = s.pressureHpa
-            inhaleMinNs = s.timestampNs
+        val waitedS = (s.timestampNs - armedNs) / 1e9
+        if (waitedS < GuidedTuning.ARMED_WAIT_S) {
+            phase = Phase.Armed(waitedS)
+            return
         }
-        // Live bar: current inhale depth relative to the required drop.
-        val requiredDrop = GuidedTuning.INHALE_DROP_FRACTION * refPeak
-        val depthProgress = ((zeroBaseline - s.pressureHpa) / requiredDrop).coerceIn(0.0, 1.0)
-        phase = Phase.MaxInhale(depthProgress)
-        val deepEnough = inhaleMin < zeroBaseline - GuidedTuning.INHALE_DROP_FRACTION * refPeak
-        val plateau = inhaleMinNs > 0 &&
-            (s.timestampNs - inhaleMinNs) / 1e9 >= GuidedTuning.INHALE_PLATEAU_S
-        // Exit only after the announcement had time to finish (instruction grace).
-        val graceOver = (s.timestampNs - inhaleEnteredNs) / 1e9 >= GuidedTuning.INSTRUCTION_GRACE_S
-        if (deepEnough && plateau && graceOver) {
-            exhaleEnteredNs = s.timestampNs
-            exhaleStartNs = null
-            exhaleEndNs = null
-            lastEncourageNs = s.timestampNs
-            peakOverpressure = 0.0
-            plateauWindow.clear()
-            phase = Phase.ForcedExhale(0.0)
-            events += PromptEvent.Say(GuidedPromptsDe.EXHALE)
+        if (stepRetries < GuidedTuning.STEP_RETRY_MAX) {
+            stepRetries++
+            say(GuidedPromptsDe.RETRY_INHALE, "retry-$stepRetries", s, events)
+            phase = Phase.Prepare(1.0)
+        } else {
+            abort()
         }
     }
 
-    private fun stepForcedExhale(s: SpiroSample, events: MutableList<PromptEvent>) {
+    private fun stepForcedExhale(s: SpiroSample, q: Double, events: MutableList<PromptEvent>) {
+        val start = exhaleStartNs ?: return
         val over = s.pressureHpa - zeroBaseline
         if (over > peakOverpressure) peakOverpressure = over
+        if (q > peakFlow) peakFlow = q
+        val sinceStartS = (s.timestampNs - start) / 1e9
+        phase = Phase.ForcedExhale(sinceStartS)
 
-        if (exhaleStartNs == null) {
-            if (over > GuidedTuning.EXHALE_START_FRACTION * refPeak) {
-                exhaleStartNs = s.timestampNs
-            } else if ((s.timestampNs - exhaleEnteredNs) / 1e9 > GuidedTuning.EXHALE_WAIT_TIMEOUT_S) {
-                // No blow arrived: repeat the inhale step instead of aborting
-                // (the inhale is long gone after 8 s anyway).
-                retryInhaleOrAbort(s, events)
-                return
-            }
-        }
-
-        // §3 P5: Ansporn alle 1,5 s — policy decides speech vs tone (design §2).
-        // Before the blow starts, repeat the start prompt ("Ausstoßen!"); after, the continuation.
         if ((s.timestampNs - lastEncourageNs) / 1e9 >= GuidedTuning.ENCOURAGE_INTERVAL_S) {
             lastEncourageNs = s.timestampNs
             events += when (policy) {
-                PromptPolicy.ContinuousCoaching ->
-                    // interrupt = false: repeats must not cut off a running announcement
-                    // (QUEUE_FLUSH self-stuttering, field session 2026-09-29).
-                    if (exhaleStartNs == null) {
-                        PromptEvent.Say(GuidedPromptsDe.EXHALE, interrupt = false)
-                    } else {
-                        PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE, interrupt = false)
-                    }
+                // interrupt = false: repeats must not cut off a running announcement.
+                PromptPolicy.ContinuousCoaching -> PromptEvent.Say(GuidedPromptsDe.EXHALE_MORE, interrupt = false)
                 PromptPolicy.PausesOnly -> PromptEvent.Tone(ToneKind.Encourage)
             }
         }
 
-        val start = exhaleStartNs ?: return
-        val sinceStartS = (s.timestampNs - start) / 1e9
-        phase = Phase.ForcedExhale(sinceStartS)
-
-        // Live end-of-exhale (transition-only, spec §7 layering). Scale-free:
-        // the trailing-second pressure gain is compared against a FRACTION of
-        // this attempt's own peak overpressure, never an absolute hPa value.
-        // A real box produces ~10 hPa peaks, not the synthetic-k 400 hPa — an
-        // absolute threshold truncated real blows at the earliest gate
-        // (field session 2026-09-29, see realBoxBlowIsNotTruncatedAtOneSecond).
-        plateauWindow.addLast(s)
-        var oneSecondAgo: SpiroSample? = null
-        while (plateauWindow.isNotEmpty() &&
-            (s.timestampNs - plateauWindow.first().timestampNs) / 1e9 > 1.0
-        ) {
-            oneSecondAgo = plateauWindow.removeFirst()
+        // The person breathes in through the mouthpiece: the exhale ends where the inhale begins.
+        if (sustained(q < -GuidedTuning.INHALE_FLOW_FRACTION * refPeak, s, GuidedTuning.FLOW_CONFIRM_S)) {
+            exhaleEndNs = runStartNs
+            forcedInhaleStartNs = runStartNs
+            enterForcedInhale(s)
+            return
         }
-        val liveGainHpa = oneSecondAgo?.let { s.pressureHpa - it.pressureHpa }
-        val gainFloorHpa = GuidedTuning.LIVE_PLATEAU_PEAK_FRACTION * peakOverpressure
-        val plateauReached = sinceStartS >= GuidedTuning.LIVE_MIN_EXHALE_S &&
-            liveGainHpa != null && liveGainHpa < gainFloorHpa
-        if (plateauReached || sinceStartS >= GuidedTuning.EXHALE_MAX_S) {
-            exhaleEndNs = s.timestampNs
-            // Reference = highest box pressure of the trailing second: if the user
-            // already started breathing in, the drop is measured from before it.
-            forcedInhaleRefHpa = maxOf(s.pressureHpa, plateauWindow.maxOf { it.pressureHpa })
-            forcedInhaleEnteredNs = s.timestampNs
-            forcedInhaleMin = Double.MAX_VALUE
-            forcedInhaleMinNs = -1L
-            forcedInhaleStartNs = null
-            forcedInhaleEndNs = null
-            phase = Phase.ForcedInhale(0.0)
+        // Flow stopped without an inhale: the exhale ends where the quiet second began.
+        if (abs(q) < GuidedTuning.EXHALE_END_PEAK_FRACTION * peakFlow) {
+            if (quietSinceNs < 0) quietSinceNs = s.timestampNs
+        } else {
+            quietSinceNs = -1L
+        }
+        val quiet = quietSinceNs >= 0 && (s.timestampNs - quietSinceNs) / 1e9 >= GuidedTuning.EXHALE_QUIET_S
+        if (quiet || sinceStartS >= GuidedTuning.EXHALE_MAX_S) {
+            exhaleEndNs = if (quiet) quietSinceNs else s.timestampNs
+            enterForcedInhale(s)
             events += PromptEvent.Say(GuidedPromptsDe.FORCED_INHALE)
         }
     }
 
+    private fun enterForcedInhale(s: SpiroSample) {
+        forcedInhaleEnteredNs = s.timestampNs
+        runStartNs = -1L
+        sawSuction = false
+        nearZeroSinceNs = -1L
+        phase = Phase.ForcedInhale(0.0)
+    }
+
     /**
-     * P5b: forced inspiration RV -> TLC, closing the flow-volume loop. Starts on a
-     * clear drop from the end-of-exhale pressure, ends on an inhale plateau like
-     * P4. Never aborts: no inhale within the timeout just skips to Recovery.
-     * Note: the box leaks while it holds the exhaled overpressure (E3), so the
-     * measured inspiration will not land exactly back at TLC.
+     * Ends on the PRESSURE returning to ambient, not on the flow: taking the mouth off snaps
+     * the suction to zero, which q reads as a positive spike, never as a new exhale.
      */
-    private fun stepForcedInhale(s: SpiroSample, events: MutableList<PromptEvent>) {
-        val sinceEnteredS = (s.timestampNs - forcedInhaleEnteredNs) / 1e9
+    private fun stepForcedInhale(s: SpiroSample, q: Double, events: MutableList<PromptEvent>) {
+        val over = s.pressureHpa - zeroBaseline
+        val band = GuidedTuning.INHALE_NEAR_ZERO_FRACTION * refPeak
         val start = forcedInhaleStartNs
         if (start == null) {
-            val drop = forcedInhaleRefHpa - s.pressureHpa
-            if (drop > GuidedTuning.FORCED_INHALE_START_FRACTION * peakOverpressure.coerceAtLeast(refPeak * 0.1)) {
-                forcedInhaleStartNs = s.timestampNs
-            } else if (sinceEnteredS > GuidedTuning.FORCED_INHALE_WAIT_S) {
+            if (sustained(q < -GuidedTuning.INHALE_FLOW_FRACTION * refPeak, s, GuidedTuning.FLOW_CONFIRM_S)) {
+                forcedInhaleStartNs = runStartNs
+            } else if ((s.timestampNs - forcedInhaleEnteredNs) / 1e9 > GuidedTuning.FORCED_INHALE_WAIT_S) {
                 enterRecovery(s, events)
-                return
             }
-            phase = Phase.ForcedInhale(0.0)
-            if (forcedInhaleStartNs == null) return
+            return
         }
-        val since = (s.timestampNs - forcedInhaleStartNs!!) / 1e9
+        val since = (s.timestampNs - start) / 1e9
         phase = Phase.ForcedInhale(since)
-        if (s.pressureHpa < forcedInhaleMin - GuidedTuning.INHALE_TOL_FRACTION * refPeak) {
-            forcedInhaleMin = s.pressureHpa
-            forcedInhaleMinNs = s.timestampNs
+        if (over < -band) sawSuction = true
+        if (sawSuction && abs(over) < band) {
+            if (nearZeroSinceNs < 0) nearZeroSinceNs = s.timestampNs
+        } else {
+            nearZeroSinceNs = -1L
         }
-        val plateau = forcedInhaleMinNs > 0 &&
-            (s.timestampNs - forcedInhaleMinNs) / 1e9 >= GuidedTuning.INHALE_PLATEAU_S
-        if (plateau || since >= GuidedTuning.FORCED_INHALE_MAX_S) {
-            forcedInhaleEndNs = s.timestampNs
+        val settled = nearZeroSinceNs >= 0 && (s.timestampNs - nearZeroSinceNs) / 1e9 >= GuidedTuning.INHALE_SETTLE_S
+        if (settled || since >= GuidedTuning.FORCED_INHALE_MAX_S) {
+            forcedInhaleEndNs = if (settled) nearZeroSinceNs else s.timestampNs
             enterRecovery(s, events)
         }
     }
@@ -341,7 +301,7 @@ class GuidedAttemptMachine(
         events += PromptEvent.Say(GuidedPromptsDe.RECOVERY)
     }
 
-    private fun stepRecovery(s: SpiroSample, events: MutableList<PromptEvent>) {
+    private fun stepRecovery(s: SpiroSample) {
         val remaining = GuidedTuning.RECOVERY_S - (s.timestampNs - recoveryEnteredNs) / 1e9
         if (remaining <= 0.0) {
             result = snapshotResult()
@@ -349,53 +309,6 @@ class GuidedAttemptMachine(
         } else {
             phase = Phase.Recovery(remaining)
         }
-    }
-
-    /** Repeat the inhale step (max STEP_RETRY_MAX times), then give up. */
-    private fun retryInhaleOrAbort(s: SpiroSample, events: MutableList<PromptEvent>) {
-        if (stepRetries < GuidedTuning.STEP_RETRY_MAX) {
-            stepRetries++
-            inhaleEnteredNs = s.timestampNs
-            inhaleMin = Double.MAX_VALUE
-            inhaleMinNs = -1L
-            exhaleStartNs = null
-            exhaleEndNs = null
-            phase = Phase.MaxInhale(0.0)
-            events += PromptEvent.Say(GuidedPromptsDe.RETRY_INHALE)
-        } else {
-            abort()
-        }
-    }
-
-    /**
-     * Sustained strong overpressure in a calm phase = the user already blows.
-     * Reroute into ForcedExhale with the exhale start at the BLOW ONSET so the
-     * peak flow is inside the analysis window. Bypasses the instruction grace
-     * (data beats pacing).
-     */
-    private fun earlyBlow(s: SpiroSample, events: MutableList<PromptEvent>): Boolean {
-        val over = s.pressureHpa - zeroBaseline
-        if (over > GuidedTuning.GESTURE_FRACTION * refPeak) {
-            if (blowOnsetNs < 0) blowOnsetNs = s.timestampNs
-            if (over > blowPeakHpa) blowPeakHpa = over
-            if ((s.timestampNs - blowOnsetNs) / 1e9 >= GuidedTuning.EARLY_EXHALE_HOLD_S) {
-                exhaleEnteredNs = blowOnsetNs
-                exhaleStartNs = blowOnsetNs
-                exhaleEndNs = null
-                lastEncourageNs = s.timestampNs
-                peakOverpressure = blowPeakHpa
-                plateauWindow.clear()
-                phase = Phase.ForcedExhale((s.timestampNs - blowOnsetNs) / 1e9)
-                events += PromptEvent.Say(GuidedPromptsDe.EXHALE)
-                blowOnsetNs = -1L
-                blowPeakHpa = 0.0
-                return true
-            }
-        } else {
-            blowOnsetNs = -1L
-            blowPeakHpa = 0.0
-        }
-        return false
     }
 
     private fun abort() {

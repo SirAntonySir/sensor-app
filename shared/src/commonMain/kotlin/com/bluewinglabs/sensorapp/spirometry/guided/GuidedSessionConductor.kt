@@ -40,7 +40,7 @@ class GuidedSessionConductor(
         data object Preparation : SessionPhase
         data class BoxCheck(val phase: BoxCheckMachine.Phase, val instructionDe: String) : SessionPhase
 
-        /** After the box check: vent the residual hold pressure before attempt 0. */
+        /** After the box check: mouth off the mouthpiece, box back at ambient before attempt 0. */
         data class BoxRelease(val instructionDe: String) : SessionPhase
         data class InAttempt(
             val attemptIndex: Int,
@@ -81,6 +81,9 @@ class GuidedSessionConductor(
     private var releaseBaselineHpa = 0.0
     private var releaseStartNs = -1L
     private var releaseSettleStartNs = -1L
+    private var releaseSpokenNs = -1L
+    private var releaseText = ""
+    private val spoken = mutableSetOf<String>()
 
     private var machine: GuidedAttemptMachine? = null
     private val outcomes = mutableListOf<AttemptOutcome>()
@@ -102,8 +105,14 @@ class GuidedSessionConductor(
     }
 
     private fun startAttempt() {
-        machine = GuidedAttemptMachine(policy, referencePeakHpa)
-        phase = SessionPhase.InAttempt(outcomes.size, GuidedAttemptMachine.Phase.Ready(0.0), GuidedPromptsDe.READY)
+        machine = GuidedAttemptMachine(policy, referencePeakHpa, boxTauS, attemptTag = "attempt-${outcomes.size}")
+        phase = SessionPhase.InAttempt(outcomes.size, GuidedAttemptMachine.Phase.Prepare(0.0), GuidedPromptsDe.PREPARE)
+    }
+
+    /** The platform finished speaking (or dropped) the announcement with this [id]. */
+    fun onSpeechFinished(id: String) {
+        spoken += id
+        machine?.onSpeechFinished(id)
     }
 
     fun onSample(s: SpiroSample): List<PromptEvent> {
@@ -154,26 +163,32 @@ class GuidedSessionConductor(
         releaseBaselineHpa = result.meta.baselineHpa
         releaseStartNs = s.timestampNs
         releaseSettleStartNs = -1L
+        releaseSpokenNs = -1L
+        releaseText = text
         phase = SessionPhase.BoxRelease(GuidedPromptsDe.BOX_CHECK_RELEASE)
-        return events.filterNot { it == verdict } + PromptEvent.Say(text)
+        return events.filterNot { it == verdict } + PromptEvent.Say(text, id = RELEASE_SPEECH_ID)
     }
 
     /**
-     * The hold leaves the closed box over ambient (slow decay in a tight box), which would
-     * skew attempt 0's start gesture and zeroing. Wait until the pressure is back at the
+     * After the announcement (verdict + "Mund weg"), wait until the box is back at the
      * box-check baseline, or give up after a timeout (never trap the user in the box).
      */
     private fun stepRelease(s: SpiroSample) {
+        if (releaseSpokenNs < 0) {
+            val done = RELEASE_SPEECH_ID in spoken ||
+                (s.timestampNs - releaseStartNs) / 1e9 >= GuidedTuning.speechFallbackS(releaseText)
+            if (!done) return
+            releaseSpokenNs = s.timestampNs
+        }
         val tol = GuidedTuning.ZERO_TOLERANCE_FRACTION * (referencePeakHpa ?: GuidedTuning.REF_PEAK_FALLBACK_HPA)
         if (abs(s.pressureHpa - releaseBaselineHpa) < tol) {
             if (releaseSettleStartNs < 0) releaseSettleStartNs = s.timestampNs
         } else {
             releaseSettleStartNs = -1L
         }
-        val elapsedS = (s.timestampNs - releaseStartNs) / 1e9
         val settled = releaseSettleStartNs >= 0 &&
             (s.timestampNs - releaseSettleStartNs) / 1e9 >= GuidedTuning.BOX_RELEASE_SETTLE_S
-        if ((settled && elapsedS >= GuidedTuning.BOX_RELEASE_MIN_S) || elapsedS >= GuidedTuning.BOX_RELEASE_TIMEOUT_S) {
+        if (settled || (s.timestampNs - releaseSpokenNs) / 1e9 >= GuidedTuning.BOX_RELEASE_TIMEOUT_S) {
             startAttempt()
         }
     }
@@ -353,5 +368,9 @@ class GuidedSessionConductor(
         val remaining = SessionEvaluator.MIN_PAUSE_S - ((s.timestampNs - pauseStartNs) / 1e9).toInt()
         if (remaining <= 0) startAttempt() else phase = SessionPhase.Pause(remaining)
         return events
+    }
+
+    private companion object {
+        const val RELEASE_SPEECH_ID = "box-release"
     }
 }

@@ -21,6 +21,12 @@ class GuidedTraceBuilderTest {
     }
 
     @Test
+    fun ventSteadySettlesAtFlowOverK() {
+        val t = GuidedTraceBuilder().ventSteady(2.0, 3.0).build()
+        assertEquals(1000.0 + 3.0 / GuidedTraceBuilder.VENT_K, t.last().pressureHpa, 0.01)
+    }
+
+    @Test
     fun t0OffsetsTimestamps() {
         val t = GuidedTraceBuilder(t0S = 100.0).quiet(0.1).build()
         assertTrue(t.first().timestampNs >= 100_000_000_000L)

@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 class QualityCheckerTest {
     private fun analyzed(samples: List<com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample>):
         Pair<FlowVolumeSeries, SpiroMetrics> {
-        val s = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpa = 0.01)
+        val s = SignalProcessing.toSeries(samples, baselineHpa = 1000.0, kLPerHpaS = 0.01)
         return s to assertNotNull(ManoeuvreAnalyzer.analyze(s))
     }
 
@@ -22,17 +22,12 @@ class QualityCheckerTest {
     fun slowLeakInStartIsHesitant() {
         // 0.35 L/s dribble for 1 s before the real blow => BEV ≈ 0.35 L (> 0.10 L and > 5 % of 4 L)
         val samples = SyntheticManoeuvre.pressureTrace(leadInS = 2.0) { te, v ->
-            if (te < 0) 0.0 else v
-        }.let { trace ->
-            trace.map { sample ->
-                val t = sample.timestampNs / 1e9
-                val dribble = when {
-                    t < 1.0 -> 0.0
-                    t < 2.0 -> 0.35 * (t - 1.0)
-                    else -> 0.35
-                }
-                sample.copy(pressureHpa = sample.pressureHpa + dribble / 0.01)
+            val dribble = when {
+                te < -1.0 -> 0.0
+                te < 0.0 -> 0.35 * (te + 1.0)
+                else -> 0.35
             }
+            (if (te < 0) 0.0 else v) + dribble
         }
         val (s, m) = analyzed(samples)
         assertTrue(QualityIssue.HesitantStart in QualityChecker.check(s, m).issues)

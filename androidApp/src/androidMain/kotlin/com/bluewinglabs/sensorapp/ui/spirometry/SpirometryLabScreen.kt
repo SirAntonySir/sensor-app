@@ -90,7 +90,6 @@ fun SpirometryLabScreen(onBack: () -> Unit) {
                 deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
                 appVersion = BuildConfig.VERSION_NAME ?: "dev",
                 analysisVersion = SPIRO_ANALYSIS_VERSION,
-                calibrationLPerHpa = DEFAULT_K_L_PER_HPA,
                 baselinePressureHpa = baseline,
             ),
         )

@@ -12,13 +12,19 @@ class GuidedPromptsDeTest {
      */
     @Test
     fun instructionTextsAreStable() {
-        assertEquals("Einfach ruhig und normal durch das Mundstück weiteratmen.", GuidedPromptsDe.TIDAL)
-        assertEquals("Jetzt durch das Mundstück so tief einatmen, wie du kannst — ganz voll machen!", GuidedPromptsDe.MAX_INHALE)
         assertEquals(
-            "Jetzt so fest und schnell wie möglich in das Mundstück pusten — und weiterpusten, bis keine Luft mehr kommt!",
-            GuidedPromptsDe.EXHALE,
+            "Mund weg vom Mundstück und ruhig durchatmen. Beim Ton tief einatmen, so voll wie möglich, " +
+                "dann das Mundstück fest umschließen und so fest und lange wie möglich pusten.",
+            GuidedPromptsDe.PREPARE,
         )
         assertEquals("Weiter pusten! Weiter!", GuidedPromptsDe.EXHALE_MORE)
-        assertEquals("Sie können normal weiteratmen.", GuidedPromptsDe.RECOVERY) // §3 P6, verbatim
+        assertEquals("Und jetzt sofort kräftig einatmen!", GuidedPromptsDe.FORCED_INHALE)
+        assertEquals("Mund weg vom Mundstück und ruhig weiteratmen.", GuidedPromptsDe.RECOVERY)
+    }
+
+    @Test
+    fun speechFallbackScalesWithTextAndIsCapped() {
+        assertEquals(4.0, GuidedTuning.speechFallbackS("x".repeat(12)), 1e-9)
+        assertEquals(GuidedTuning.SPEECH_FALLBACK_MAX_S, GuidedTuning.speechFallbackS("x".repeat(1000)), 1e-9)
     }
 }

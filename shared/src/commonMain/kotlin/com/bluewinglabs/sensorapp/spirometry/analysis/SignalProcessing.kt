@@ -13,8 +13,22 @@ import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 // the point of maximal inhalation (volume minimum between window start and
 // PEF) instead of the zeroing baseline, and FVC / FEF25-75 only look inside
 // the window (the start gesture before it no longer leaks into either).
-const val SPIRO_ANALYSIS_VERSION = 4
-const val DEFAULT_K_L_PER_HPA = 0.4
+// v5: the zero point is the last inhale before the blow — the volume minimum is
+// searched only back to the nearest inspiratory flow before PEF, so a short
+// exhale + re-inhale before the real blow no longer inflates FVC.
+// v6: optional per-session leak correction (box check)
+// v7: flow-meter model. The box has a deliberate vent (tau ~0.2 s, field
+// 2026-11-29), so pressure is flow, not volume: V = K * (integral(p dt) + tau * p)
+// with K in L/(hPa*s). Legacy L/hPa factors no longer apply.
+const val SPIRO_ANALYSIS_VERSION = 7
+
+// Uncalibrated placeholder until the Phase 4 calibration: the field blow of
+// ~+15 hPa for ~3 s (~45 hPa*s) should read about 4 L.
+const val DEFAULT_K_L_PER_HPA_S = 0.09
+
+// Vent time constant of the current box (field box check 2026-11-29: +2.36 ->
+// +0.64 hPa within 0.25 s); used whenever the session's box check gives none.
+const val DEFAULT_BOX_TAU_S = 0.2
 
 class FlowVolumeSeries(val timeS: DoubleArray, val volumeL: DoubleArray, val flowLs: DoubleArray) {
     /** Same series with volume shifted so that `volumeL[idx]` becomes 0. Flow is unaffected. */
@@ -56,14 +70,19 @@ object SignalProcessing {
      *
      * **Duplicate timestamps:** batched sensor delivery can repeat timestamps, which would produce
      * NaN flow values (division by zero dt). Duplicate samples are silently dropped (first sample
-     * of any duplicate run is kept) before any computation. Use [samplingStats]`.batchedShare` to
+     * of any duplicate run is kept) before any computation.
+     *
+     * **Flow-meter model (v7):** inflow through the vented box is `K * (p + tau * dp/dt)`, so
+     * volume is `K * (integral(p - baseline) dt + tau * (p - p[0]))` (trapezoid). The tau term
+     * (box compliance) is small for a fast vent. Use [samplingStats]`.batchedShare` to
      * observe batching in the original data.
      */
     fun toSeries(
         samples: List<SpiroSample>,
         baselineHpa: Double,
-        kLPerHpa: Double = DEFAULT_K_L_PER_HPA,
+        kLPerHpaS: Double = DEFAULT_K_L_PER_HPA_S,
         smoothWindow: Int = 5,
+        boxTauS: Double = DEFAULT_BOX_TAU_S,
     ): FlowVolumeSeries {
         val clean = ArrayList<SpiroSample>(samples.size)
         for (s in samples) {
@@ -72,7 +91,13 @@ object SignalProcessing {
         require(clean.size >= 2) { "need at least 2 samples with distinct timestamps" }
         val t0 = clean.first().timestampNs
         val t = DoubleArray(clean.size) { (clean[it].timestampNs - t0) / 1e9 }
-        val v = DoubleArray(clean.size) { (clean[it].pressureHpa - baselineHpa) * kLPerHpa }
+        val p = DoubleArray(clean.size) { clean[it].pressureHpa - baselineHpa }
+        val v = DoubleArray(clean.size)
+        var integral = 0.0
+        for (i in 1 until v.size) {
+            integral += 0.5 * (p[i] + p[i - 1]) * (t[i] - t[i - 1])
+            v[i] = kLPerHpaS * (integral + boxTauS * (p[i] - p[0]))
+        }
         val flow = DoubleArray(clean.size) { i ->
             when (i) {
                 0 -> 0.0

@@ -138,6 +138,9 @@ index end-to-end.
   *Update 2026-10-15:* DONE in `SPIRO_ANALYSIS_VERSION` 4 — windowed analyses
   measure volume from the volume minimum between window start and PEF, and
   FVC/FEF25-75 ignore samples before the window. The k caveat still applies.
+  *Update 2026-10-25:* v5 — the zero point is the LAST inhale before the blow
+  (first device sessions had a short exhale + partial re-inhale before the
+  real blow, which inflated FVC by the re-inhaled gap).
 
 ---
 

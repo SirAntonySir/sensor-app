@@ -23,9 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,15 +47,13 @@ import com.bluewinglabs.sensorapp.settings.AndroidAppSettings
 import com.bluewinglabs.sensorapp.spirometry.SpiroSessionService
 import com.bluewinglabs.sensorapp.spirometry.analysis.SessionEvaluator
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
-import com.bluewinglabs.sensorapp.spirometry.guided.GuidedAnalysis
+import com.bluewinglabs.sensorapp.spirometry.guided.BoxCheckMachine
 import com.bluewinglabs.sensorapp.spirometry.guided.GuidedAttemptMachine
 import com.bluewinglabs.sensorapp.spirometry.guided.GuidedPromptsDe
 import com.bluewinglabs.sensorapp.spirometry.guided.GuidedSessionConductor
 import com.bluewinglabs.sensorapp.spirometry.guided.GuidedTuning
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @Composable
@@ -68,6 +66,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val forceMock = settings.forceMockSensor.value
     val player = remember { PromptPlayer(context) }
+    val calibration = remember { settings.spiroCalibration.value }
 
     val conductor = remember {
         GuidedSessionConductor(
@@ -78,6 +77,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
             deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
             appVersion = BuildConfig.VERSION_NAME ?: "dev",
             referencePeakHpa = settings.spiroReferencePeakHpa.value,
+            calibration = calibration,
             onReferencePeak = { settings.setSpiroReferencePeakHpa(it) },
         )
     }
@@ -105,12 +105,14 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
             source.pressureFlow.collect { r ->
                 lastSampleAtMs = System.currentTimeMillis()
                 stalled = false
+                player.drainFinished().forEach(conductor::onSpeechFinished)
                 val events = conductor.onSample(SpiroSample(r.timestampNs, r.pressure))
                 player.play(events)
                 val p = conductor.phase
-                if (p is GuidedSessionConductor.SessionPhase.InAttempt &&
-                    p.phase is GuidedAttemptMachine.Phase.ForcedExhale
-                ) {
+                val attemptPhase = (p as? GuidedSessionConductor.SessionPhase.InAttempt)?.phase
+                val breathing = attemptPhase is GuidedAttemptMachine.Phase.ForcedExhale ||
+                    attemptPhase is GuidedAttemptMachine.Phase.ForcedInhale
+                if (breathing) {
                     liveLine.addLast(r.pressure.toFloat())
                     if (liveLine.size > 400) liveLine.removeFirst()
                 } else if (liveLine.isNotEmpty() && p !is GuidedSessionConductor.SessionPhase.InAttempt) {
@@ -139,6 +141,19 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
             savedOrientation?.let { activity?.requestedOrientation = it }
             SpiroSessionService.stop(context)
             player.release()
+        }
+    }
+
+    // Hands-free: release pinning/immersive mode once the session is over so "Fertig" and navigation work.
+    val sessionOver = phase is GuidedSessionConductor.SessionPhase.Complete ||
+        phase is GuidedSessionConductor.SessionPhase.Stopped
+    LaunchedEffect(sessionOver) {
+        if (sessionOver) {
+            runCatching { activity?.stopLockTask() }
+            activity?.let {
+                WindowCompat.getInsetsController(it.window, it.window.decorView)
+                    .show(WindowInsetsCompat.Type.systemBars())
+            }
         }
     }
 
@@ -171,61 +186,44 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = onBack) { Text("Zurück") }
             }
+            is GuidedSessionConductor.SessionPhase.BoxCheck -> {
+                Text(p.instructionDe, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(24.dp))
+                val progress = when (val bp = p.phase) {
+                    is BoxCheckMachine.Phase.Zeroing -> bp.progress
+                    is BoxCheckMachine.Phase.Blow -> bp.progress
+                    is BoxCheckMachine.Phase.Hold -> bp.progress
+                    else -> null
+                }
+                if (progress != null) {
+                    LinearProgressIndicator(
+                        progress = { progress.coerceIn(0.0, 1.0).toFloat() },
+                        modifier = Modifier.fillMaxWidth()
+                            .height(if (p.phase is BoxCheckMachine.Phase.Zeroing) 8.dp else 16.dp),
+                    )
+                }
+            }
+            is GuidedSessionConductor.SessionPhase.BoxRelease ->
+                Text(p.instructionDe, style = MaterialTheme.typography.titleLarge)
             is GuidedSessionConductor.SessionPhase.InAttempt -> {
                 Text(p.instructionDe, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(24.dp))
                 when (val mp = p.phase) {
-                    is GuidedAttemptMachine.Phase.Ready ->
+                    is GuidedAttemptMachine.Phase.Prepare ->
                         LinearProgressIndicator(
-                            progress = { mp.progress.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                    is GuidedAttemptMachine.Phase.Zeroing ->
-                        LinearProgressIndicator(
-                            progress = { mp.progress.toFloat() },
+                            progress = { mp.zeroProgress.toFloat() },
                             modifier = Modifier.fillMaxWidth().height(8.dp),
                         )
-                    is GuidedAttemptMachine.Phase.Tidal -> {
-                        LinearProgressIndicator(
-                            progress = { mp.cycles.toFloat() / GuidedTuning.TIDAL_CYCLES },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                        Text("Atemzug ${mp.cycles + 1} von ${GuidedTuning.TIDAL_CYCLES}")
-                    }
-                    is GuidedAttemptMachine.Phase.MaxInhale -> {
-                        // Bar fills live with the inhale depth.
-                        LinearProgressIndicator(
-                            progress = { mp.progress.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                        Text("Einatmen, bis der Balken voll ist")
-                    }
+                    is GuidedAttemptMachine.Phase.Armed ->
+                        Text("Warte auf das Pusten … ${mp.waitedS.toInt()} s")
                     is GuidedAttemptMachine.Phase.ForcedExhale -> {
-                        LinearProgressIndicator(
-                            progress = {
-                                (mp.sinceStartS / GuidedTuning.LIVE_MIN_EXHALE_S)
-                                    .coerceIn(0.0, 1.0).toFloat()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(16.dp),
-                        )
-                        Text("Pusten, bis der Balken voll ist — und weiter!")
-                        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-                            if (liveLine.size > 1) {
-                                val min = liveLine.min()
-                                val max = (liveLine.max() - min).coerceAtLeast(1f)
-                                val path = Path()
-                                liveLine.forEachIndexed { i, v ->
-                                    val x = size.width * i / (liveLine.size - 1)
-                                    val y = size.height * (1f - (v - min) / max)
-                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                }
-                                drawPath(path, Color(0xFF1B5E86), style = Stroke(width = 4f))
-                            }
-                        }
+                        LiveLine(liveLine)
                         Text("${(mp.sinceStartS * 10).toInt() / 10.0} s")
                     }
-                    is GuidedAttemptMachine.Phase.ForcedInhale ->
+                    is GuidedAttemptMachine.Phase.ForcedInhale -> {
+                        LiveLine(liveLine)
                         Text(if (mp.sinceStartS > 0.0) "Weiter einatmen, ganz voll!" else "Jetzt kräftig einatmen!")
+                    }
                     is GuidedAttemptMachine.Phase.Recovery -> {
                         LinearProgressIndicator(
                             progress = {
@@ -248,12 +246,13 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                 Text(if (p.quality?.acceptable == true) "Versuch akzeptabel" else "Versuch verworfen")
                 p.feedbackDe.forEach { Text("• $it") }
                 Spacer(Modifier.height(16.dp))
-                AttemptCurves(store, conductor.sessionId, listOf(p.attemptIndex), p.attemptIndex)
+                AttemptCurves(store, conductor.sessionId, listOf(p.attemptIndex), p.attemptIndex, calibration)
                 Spacer(Modifier.height(24.dp))
-                Button(onClick = {
+                Text("Weiter in ${p.autoAdvanceInS} s", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = {
                     conductor.confirmFeedback()
                     phase = conductor.phase
-                }) { Text("Weiter") }
+                }) { Text("Überspringen") }
             }
             is GuidedSessionConductor.SessionPhase.Pause -> {
                 LinearProgressIndicator(
@@ -272,7 +271,13 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                         (p.evaluation.bestAttemptIndex?.let { ", bester: Versuch ${it + 1}" } ?: ""),
                 )
                 Spacer(Modifier.height(16.dp))
-                AttemptCurves(store, conductor.sessionId, p.outcomes.map { it.index }, p.evaluation.bestAttemptIndex)
+                AttemptCurves(
+                    store,
+                    conductor.sessionId,
+                    p.outcomes.map { it.index },
+                    p.evaluation.bestAttemptIndex,
+                    calibration,
+                )
                 Spacer(Modifier.height(24.dp))
                 Button(onClick = onBack) { Text("Fertig") }
             }
@@ -284,6 +289,7 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
                     conductor.sessionId,
                     p.outcomes.map { it.index },
                     conductor.sessionId?.let { store.session(it)?.bestAttemptIndex },
+                    calibration,
                 )
                 Spacer(Modifier.height(24.dp))
                 Button(onClick = onBack) { Text("Fertig") }
@@ -292,30 +298,22 @@ fun GuidedMeasurementScreen(onBack: () -> Unit) {
     }
 }
 
-/** Flow-volume curves re-derived from the stored raw attempts; [bestIndex] is highlighted. */
+private fun fmt2(v: Double) = ((v * 100).toLong() / 100.0).toString()
+
+/** Minimal live pressure line of the running blow and inhale (design §4). */
 @Composable
-private fun AttemptCurves(store: SpirometrySessionStore, sessionId: String?, indices: List<Int>, bestIndex: Int?) {
-    val curves by produceState<List<GuidedAnalysis.StoredCurve>?>(null, sessionId, indices) {
-        value = withContext(Dispatchers.IO) {
-            sessionId?.let { sid -> indices.mapNotNull { GuidedAnalysis.storedCurve(store, sid, it) } }.orEmpty()
+private fun LiveLine(values: ArrayDeque<Float>) {
+    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+        if (values.size > 1) {
+            val min = values.min()
+            val max = (values.max() - min).coerceAtLeast(1f)
+            val path = Path()
+            values.forEachIndexed { i, v ->
+                val x = size.width * i / (values.size - 1)
+                val y = size.height * (1f - (v - min) / max)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, Color(0xFF1B5E86), style = Stroke(width = 4f))
         }
     }
-    val list = curves ?: return
-    if (list.isEmpty()) {
-        Text("Keine auswertbare Fluss-Volumen-Kurve", style = MaterialTheme.typography.bodySmall)
-        return
-    }
-    FlowVolumeChart(
-        traces = list.map {
-            FlowVolumeTrace(
-                curve = it.curve,
-                label = "Versuch ${it.attemptIndex + 1}",
-                highlighted = it.attemptIndex == bestIndex || list.size == 1,
-            )
-        },
-        uncalibrated = list.any { it.uncalibrated },
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
-
-private fun fmt2(v: Double) = ((v * 100).toLong() / 100.0).toString()

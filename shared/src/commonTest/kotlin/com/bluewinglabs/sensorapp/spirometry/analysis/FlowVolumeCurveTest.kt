@@ -32,7 +32,7 @@ class FlowVolumeCurveTest {
             mutate(te, shaped)
         },
         baselineHpa = 1000.0,
-        kLPerHpa = 0.01,
+        kLPerHpaS = 0.01,
     )
 
     private val window = (blowStartS - 0.5)..(blowStartS + 7.5)
@@ -69,6 +69,25 @@ class FlowVolumeCurveTest {
         assertEquals(4.0, m.fvcL, 0.05)
         assertEquals(blowStartS, m.timeZeroS, 0.15)
         assertTrue(m.bevL < 0.10, "rebased start should have tiny BEV, got ${m.bevL}")
+    }
+
+    @Test
+    fun zeroPointIsTheLastInhaleBeforeTheBlow() {
+        // Double manoeuvre (field 2026-09-29, session 6): a short exhale of 1 L, a partial
+        // re-inhale to 0.3 L above the first max inhale, and only then the forced blow.
+        val series = guidedSeries { te, v ->
+            when {
+                te <= 0.0 -> v
+                te < 1.0 -> -inhaleL + te * 1.0
+                te < 2.0 -> -inhaleL + 1.0 - (te - 1.0) * 0.7
+                else -> -inhaleL + 0.3 + SyntheticManoeuvre.volumeAt(te - 2.0, 4.0, 8.0, 0.08)
+            }
+        }
+        val m = assertNotNull(ManoeuvreAnalyzer.analyze(series, window))
+        // Measured from the first start this read 4.3 L.
+        assertEquals(4.0, m.fvcL, 0.05)
+        assertEquals(blowStartS + 2.0, m.timeZeroS, 0.15)
+        assertTrue(m.bevL < 0.10, "BEV ${'$'}{m.bevL}")
     }
 
     @Test
@@ -114,6 +133,29 @@ class FlowVolumeCurveTest {
         assertEquals(0.0, first.flowLs, 0.05)
         assertEquals(0.0, first.volumeL, 1e-9)
         assertTrue(c.expiratory.all { it.volumeL >= 0.0 }, "nothing beyond TLC")
+    }
+
+    @Test
+    fun mefMarkersLieOnTheCurveWhenPefComesLate() {
+        // Hesitant blow: 1 L at 1 L/s first, then the forced 3 L blow -> PEF after 25 % exhaled.
+        val series = guidedSeries { te, v ->
+            when {
+                te <= 0.0 -> v
+                te < 1.0 -> te * 1.0 - inhaleL
+                else -> 1.0 + SyntheticManoeuvre.volumeAt(te - 1.0, 3.0, 8.0, 0.08) - inhaleL
+            }
+        }
+        val c = assertNotNull(FlowVolumeCurveBuilder.build(series, window))
+        listOf(FlowVolumeMarkerKind.MEF75, FlowVolumeMarkerKind.MEF50, FlowVolumeMarkerKind.MEF25).forEach { kind ->
+            val mk = assertNotNull(c.marker(kind))
+            val i = c.expiratory.indexOfFirst { it.volumeL >= mk.volumeL }
+            val a = c.expiratory[i - 1]
+            val b = c.expiratory[i]
+            val onCurve = a.flowLs + (mk.volumeL - a.volumeL) / (b.volumeL - a.volumeL) * (b.flowLs - a.flowLs)
+            assertEquals(onCurve, mk.flowLs, 1e-6, "\$kind off the curve")
+        }
+        // MEF75 sits on the slow 1 L/s lead-in, far below PEF.
+        assertTrue(c.marker(FlowVolumeMarkerKind.MEF75)!!.flowLs < 3.0)
     }
 
     @Test

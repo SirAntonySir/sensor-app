@@ -1,11 +1,17 @@
 package com.bluewinglabs.sensorapp.spirometry.guided
 
-import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_K_L_PER_HPA_S
 import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurve
 import com.bluewinglabs.sensorapp.spirometry.analysis.FlowVolumeCurveBuilder
 import com.bluewinglabs.sensorapp.spirometry.analysis.SignalProcessing
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
+import com.bluewinglabs.sensorapp.spirometry.store.BoxCheckStatus
 import com.bluewinglabs.sensorapp.spirometry.store.SpirometrySessionStore
+import com.bluewinglabs.sensorapp.spirometry.store.boxTauS
+
+/** Volume scale of a guided session in L/(hPa*s) (flow-meter model, v7); [id] names the calibration it came from. */
+data class CalibrationSetting(val id: String, val kLPerHpaS: Double)
 
 /** Re-derives guided-attempt analyses from stored raw data (re-runnable after version bumps). */
 object GuidedAnalysis {
@@ -31,22 +37,51 @@ object GuidedAnalysis {
         endNs: Long?,
     ): ClosedFloatingPointRange<Double>? = exhaleWindowS(samples, startNs, endNs)
 
-    /** A stored attempt's flow-volume curve, plus whether its volume scale is still uncalibrated. */
-    data class StoredCurve(val attemptIndex: Int, val curve: FlowVolumeCurve, val uncalibrated: Boolean)
+    /**
+     * A stored attempt's flow-volume curve, plus whether its volume scale is still uncalibrated
+     * and the vent time constant it was derived with ([boxTauMeasured] = from the box check).
+     */
+    data class StoredCurve(
+        val attemptIndex: Int,
+        val curve: FlowVolumeCurve,
+        val uncalibrated: Boolean,
+        val calibrationId: String?,
+        val boxTauS: Double,
+        val boxTauMeasured: Boolean,
+    )
 
-    fun storedCurve(store: SpirometrySessionStore, sessionId: String, index: Int): StoredCurve? {
+    /**
+     * [calibration] is the developer factor; it only applies to attempts without their own
+     * flow-meter calibration. Legacy L/hPa factors (analysis <= v6) are ignored.
+     */
+    fun storedCurve(
+        store: SpirometrySessionStore,
+        sessionId: String,
+        index: Int,
+        calibration: CalibrationSetting? = null,
+    ): StoredCurve? {
         val meta = store.attemptMeta(sessionId, index) ?: return null
         val samples = store.attemptSamples(sessionId, index)
         val window = exhaleWindowS(samples, meta.exhaleStartNs, meta.exhaleEndNs) ?: return null
         val baseline = meta.baselinePressureHpa ?: return null
-        val k = meta.calibrationLPerHpa ?: DEFAULT_K_L_PER_HPA
+        val own = meta.calibrationLPerHpaS?.takeIf { meta.calibrationId != null }
+        val k = own ?: calibration?.kLPerHpaS ?: DEFAULT_K_L_PER_HPA_S
+        val boxCheck = store.session(sessionId)?.boxCheck
+        val tau = boxCheck?.boxTauS() ?: meta.boxTauS ?: DEFAULT_BOX_TAU_S
         val curve = runCatching {
             FlowVolumeCurveBuilder.build(
-                SignalProcessing.toSeries(samples, baseline, k),
+                SignalProcessing.toSeries(samples, baseline, k, boxTauS = tau),
                 window,
                 forcedInhaleWindowS(samples, meta.forcedInhaleStartNs, meta.forcedInhaleEndNs),
             )
         }.getOrNull() ?: return null
-        return StoredCurve(index, curve, uncalibrated = meta.calibrationId == null)
+        return StoredCurve(
+            attemptIndex = index,
+            curve = curve,
+            uncalibrated = own == null && calibration == null,
+            calibrationId = if (own != null) meta.calibrationId else calibration?.id,
+            boxTauS = tau,
+            boxTauMeasured = boxCheck?.tauS != null && boxCheck.status == BoxCheckStatus.Ok,
+        )
     }
 }

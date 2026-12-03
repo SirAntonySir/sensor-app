@@ -1,5 +1,6 @@
 package com.bluewinglabs.sensorapp.spirometry.store
 
+import com.bluewinglabs.sensorapp.spirometry.analysis.DEFAULT_BOX_TAU_S
 import com.bluewinglabs.sensorapp.spirometry.capture.SpiroSample
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -7,7 +8,10 @@ import kotlin.test.assertNull
 
 private class FakeSpiroFileIo : SpiroFileIo {
     val files = mutableMapOf<String, String>()
-    override fun writeText(relativePath: String, text: String) { files[relativePath] = text }
+    override fun writeText(relativePath: String, text: String) {
+        files[relativePath] = text
+    }
+
     override fun readText(relativePath: String): String? = files[relativePath]
     override fun list(relativeDir: String): List<String> {
         val prefix = if (relativeDir.isEmpty()) "" else "$relativeDir/"
@@ -25,8 +29,12 @@ private class FakeSpiroFileIo : SpiroFileIo {
 class SpirometrySessionStoreTest {
     private val samples = listOf(SpiroSample(1L, 1000.0), SpiroSample(2L, 1000.5))
     private fun meta(index: Int) = AttemptMeta(
-        index = index, startedAtEpochMs = 100L + index, sensorSource = "mock",
-        deviceModel = "test", appVersion = "dev", analysisVersion = 1,
+        index = index,
+        startedAtEpochMs = 100L + index,
+        sensorSource = "mock",
+        deviceModel = "test",
+        appVersion = "dev",
+        analysisVersion = 1,
     )
 
     @Test
@@ -68,5 +76,32 @@ class SpirometrySessionStoreTest {
         io.files["session-1000/session.json"] = "{ truncated"
         assertEquals(listOf("session-2000"), store.sessions().map { it.id })
         assertNull(store.session("session-1000"))
+    }
+
+    @Test
+    fun saveBoxCheckRoundTrips() {
+        val store = SpirometrySessionStore(FakeSpiroFileIo())
+        val s = store.startSession(1000L)
+        val bc = BoxCheckMeta(BoxCheckStatus.Ok, baselineHpa = 1000.0, tauS = 6.0, r2 = 0.99)
+        store.saveBoxCheck(s.id, samples, bc)
+        assertEquals(bc, store.session(s.id)?.boxCheck)
+        assertEquals(samples, store.boxCheckSamples(s.id))
+        assertEquals("/fake/${s.id}", store.sessionDirPath(s.id))
+    }
+
+    @Test
+    fun legacySessionJsonWithoutBoxCheckDecodes() {
+        val io = FakeSpiroFileIo()
+        io.files["session-1/session.json"] = """{"id":"session-1","startedAtEpochMs":1}"""
+        val s = SpirometrySessionStore(io).session("session-1")
+        assertNull(s?.boxCheck)
+        assertEquals(0, s?.acceptedCount)
+    }
+
+    @Test
+    fun correctionTauOnlyForOkStatus() {
+        assertEquals(DEFAULT_BOX_TAU_S, BoxCheckMeta(BoxCheckStatus.Leaky, 1000.0, 6.0, 0.99).boxTauS())
+        assertEquals(0.25, BoxCheckMeta(BoxCheckStatus.Ok, 1000.0, 0.25, 0.99).boxTauS())
+        assertEquals(DEFAULT_BOX_TAU_S, BoxCheckMeta(BoxCheckStatus.Ok, 1000.0).boxTauS())
     }
 }

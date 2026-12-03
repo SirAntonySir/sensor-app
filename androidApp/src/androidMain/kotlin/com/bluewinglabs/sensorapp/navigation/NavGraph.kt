@@ -12,6 +12,8 @@ import com.bluewinglabs.sensorapp.ui.debug.SensorDebugScreen
 import com.bluewinglabs.sensorapp.ui.exercise.ExerciseScreen
 import com.bluewinglabs.sensorapp.ui.settings.SettingsScreen
 import com.bluewinglabs.sensorapp.ui.spirometry.GuidedMeasurementScreen
+import com.bluewinglabs.sensorapp.ui.spirometry.SpiroSessionDetailScreen
+import com.bluewinglabs.sensorapp.ui.spirometry.SpiroSessionListScreen
 import com.bluewinglabs.sensorapp.ui.spirometry.SpirometryLabScreen
 import com.bluewinglabs.sensorapp.ui.unit.UnitDetailScreen
 import com.bluewinglabs.sensorapp.viewmodel.SensorViewModel
@@ -36,6 +38,7 @@ fun SensorNavGraph(viewModel: SensorViewModel = viewModel()) {
                 onOpenSensorDebug = { navController.navigate("debug") },
                 onOpenSpiroLab = { navController.navigate("spiroLab") },
                 onOpenSpiroGuided = { navController.navigate("spiroGuided") },
+                onOpenSpiroSessions = { navController.navigate("spiroSessions") },
             )
         }
         composable("debug") {
@@ -46,6 +49,21 @@ fun SensorNavGraph(viewModel: SensorViewModel = viewModel()) {
         }
         composable("spiroGuided") {
             GuidedMeasurementScreen(onBack = { navController.popBackStack() })
+        }
+        composable("spiroSessions") {
+            SpiroSessionListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSession = { navController.navigate("spiroSession/$it") },
+            )
+        }
+        composable(
+            "spiroSession/{id}",
+            arguments = listOf(navArgument("id") { type = NavType.StringType }),
+        ) { entry ->
+            SpiroSessionDetailScreen(
+                sessionId = entry.arguments?.getString("id") ?: "",
+                onBack = { navController.popBackStack() },
+            )
         }
         composable(
             "unit/{unitId}",
